@@ -737,3 +737,51 @@ def lead_lag(dates: list[str], six: dict, periods: list[dict]) -> list[dict]:
         rec["corrSE"] = 1 / math.sqrt(len(t1))
         out.append(rec)
     return out
+
+
+# ---------------------------------------------------------------- publication decay
+# Spec: docs/research/INFORMATION_DIFFUSION.md §4 (McLean & Pontiff 2016 style windows and dummy regression).
+
+def post_publication_start(year: int) -> str:
+    return f"{year + 1:04d}-01"
+
+
+def _window(dates, y, rid, idx) -> dict:
+    rec = {"id": rid, "T": len(idx), "first": dates[idx[0]] if idx else None, "last": dates[idx[-1]] if idx else None}
+    if len(idx) < MIN_PERIOD_MONTHS:
+        rec["available"] = False
+        return rec
+    v = np.asarray([y[i] for i in idx], float)
+    m = mean_hac(v)
+    rec.update(available=True, mean=m["mean"], annMean=12 * m["mean"], annSharpe=float(v.mean() / v.std(ddof=1) * math.sqrt(12)),
+               se=m["se"], t=m["t"])
+    return rec
+
+
+def publication_split(dates: list[str], y, published_year: int, sample_end: str | None = None) -> dict:
+    pub = post_publication_start(published_year)
+    n = len(dates)
+    post = [i for i in range(n) if dates[i] >= pub]
+    windows = [_window(dates, y, "full", list(range(n)))]
+    if sample_end:
+        ins = [i for i in range(n) if dates[i] <= sample_end]
+        mid = [i for i in range(n) if sample_end < dates[i] < pub]
+        windows += [_window(dates, y, "in-sample", ins), _window(dates, y, "post-sample-pre-publication", mid)]
+        groups = [ins, mid, post]
+    else:
+        pre = [i for i in range(n) if dates[i] < pub]
+        windows.append(_window(dates, y, "pre-publication", pre))
+        groups = [pre, post]
+    windows.append(_window(dates, y, "post-publication", post))
+    reg = {"available": all(len(g) >= MIN_PERIOD_MONTHS for g in groups)}
+    if reg["available"]:
+        cols = [np.ones(n)]
+        terms = ["const"]
+        if sample_end:
+            cols.append(np.asarray([1.0 if sample_end < d < pub else 0.0 for d in dates])); terms.append("postSample")
+        cols.append(np.asarray([1.0 if d >= pub else 0.0 for d in dates])); terms.append("postPublication")
+        r = ols_hac(np.asarray(y, float), np.column_stack(cols))
+        a, b = float(r["beta"][0]), float(r["beta"][-1])
+        reg.update(terms=terms, beta=[float(v) for v in r["beta"]], t=[float(v) for v in r["t"]], lags=int(r["lags"]),
+                   relativeChange=(b / a) if a > 0 else None)
+    return {"postPublicationStart": pub, "windows": windows, "regression": reg}
