@@ -30,8 +30,9 @@ def load(path: Path):
     raw = path.read_bytes()
     d = json.loads(raw)
     dates = d["dates"]
-    excess = np.log1p(np.asarray(d["market"], float)) - np.log1p(np.asarray(d["rf"], float))
-    return dates, excess, hashlib.sha256(raw).hexdigest(), bool(d.get("synthetic"))
+    market, rf = np.asarray(d["market"], float), np.asarray(d["rf"], float)
+    excess = np.log1p(market) - np.log1p(rf)
+    return dates, excess, market, rf, hashlib.sha256(raw).hexdigest(), bool(d.get("synthetic"))
 
 
 def main(argv=None) -> int:
@@ -40,10 +41,12 @@ def main(argv=None) -> int:
     ap.add_argument("--model", default="historical-mean", choices=["historical-mean", "timesfm-2.5"])
     ap.add_argument("--context", type=int, default=P.PRIMARY_CONTEXT, choices=P.CONTEXT_GRID)
     ap.add_argument("--break-even", type=float, default=None, help="break-even timing accuracy for the window, from the site's timing engine")
+    ap.add_argument("--timing", action="store_true", help="also run the timing test over the 12-variant grid (4 walk-forward runs)")
+    ap.add_argument("--cost-bps", type=float, default=10.0, help="one-way trading cost for the timing test")
     ap.add_argument("--out", type=Path)
     a = ap.parse_args(argv)
 
-    dates, x, sha, synthetic = load(a.data)
+    dates, x, market, rf, sha, synthetic = load(a.data)
     if a.model == "timesfm-2.5":
         from timesfm_eval.model import make_forecaster  # noqa: PLC0415
         fc = make_forecaster(max_context=max(a.context, 128))
@@ -59,6 +62,14 @@ def main(argv=None) -> int:
     }
     for w, r in out["windows"].items():
         r["powerNote"] = P.power_note(r["n"])
+    if a.timing:
+        from timesfm_eval import timing as T  # noqa: PLC0415
+        if a.model == "timesfm-2.5":
+            from timesfm_eval.model import make_forecaster  # noqa: PLC0415
+            paths = {C: P.walk_forward(dates, x, make_forecaster(max_context=C), name=f"{a.model} C={C}", context=C) for C in P.CONTEXT_GRID}
+        else:
+            paths = {C: P.walk_forward(dates, x, fc, name=f"{a.model} C={C}", context=C) for C in P.CONTEXT_GRID}
+        out["timing"] = T.evaluate_timing(paths, market[P.BURN_IN:], rf[P.BURN_IN:], cost_bps=a.cost_bps)
     text = json.dumps(out, indent=1, default=float)
     if a.out:
         a.out.write_text(text + "\n", encoding="utf-8")

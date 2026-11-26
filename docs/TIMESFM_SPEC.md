@@ -104,5 +104,10 @@ necessary condition only; the Diebold–Mariano tests against both baselines car
 Wilson and Clopper–Pearson intervals, QLIKE, pinball loss), the walk-forward protocol, the random-walk and
 historical-mean baselines, the three windows, the returns, direction and calibration verdicts, and
 `scripts/run_timesfm.py`. **Not yet:** the volatility test (daily data plus a GARCH(1,1) baseline; the `arch` dependency
-still needs its licence check), the timing test (positions through the JavaScript engine, deflated Sharpe and PBO over the
-12 variants), the GiftEvalPretrain dataset-list check, the prospective log, and `docs/timesfm.html`.
+still needs its licence check), the GiftEvalPretrain dataset-list check, the prospective log, and `docs/timesfm.html`.
+
+**Timing test (added 2026-11-26, `timesfm_eval/timing.py`):** positions are 1 (market) when the variant's signal is above
+zero, else 0 (cash), applied with a port of `applyPositions` that a test checks against the JavaScript engine to 1e-12;
+one-way cost 10 bp (the engine's "realistic" preset). The deflated Sharpe ratio (N = 12) and CSCV (S = 16, reduced only if
+the window is too short) reuse `tests/python/reference.py`, the same definitions as the Overfitting page. The result
+reports how many of the 12 variants are distinct, because identical variants tie in CSCV and push PBO towards 1.

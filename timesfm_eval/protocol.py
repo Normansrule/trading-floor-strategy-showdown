@@ -152,7 +152,7 @@ def evaluate(model: Path, baselines: dict[str, Path], window: str, *, break_even
         "rule": "80% band coverage interval contains 0.80 and mean pinball loss <= the empirical-quantile baseline",
     }
     res["tests"]["volatility"] = {"pass": None, "note": "not run in this harness yet (needs daily data and a GARCH(1,1) baseline)"}
-    res["tests"]["timing"] = {"pass": None, "note": "not run in this harness yet (positions go through the JavaScript engine)"}
+    res["tests"]["timing"] = {"pass": None, "note": "run by timing.evaluate_timing over the 12-variant grid (needs one path per context length)"}
     return res
 
 
