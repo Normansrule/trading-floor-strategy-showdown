@@ -3,6 +3,7 @@
 import { createMarket, step, depth, aggregateBars, vwap, findInstrument, clock, BAR_SECONDS, SECONDS_PER_YEAR } from '../../engine/floor/market.js';
 import { createAccount, submit, onTick, cancel, markToMarket } from '../../engine/floor/paper.js';
 import { parse, complete, HELP, PANELS } from '../../engine/floor/commands.js';
+import { estimateOrder, GUIDE_STEPS, guideStep, GLOSSARY } from '../../engine/floor/guide.js';
 import { $, $$, h, clear, initPage, MINUS } from './common.js';
 
 initPage();
@@ -16,6 +17,7 @@ const SPARK_BARS = 60;
 const S = {
   mkt: null, acct: null, sel: 0, interval: 1, speed: 1, running: true, carry: 0,
   history: [], hIdx: 0, chart: null, chartDirty: true, lastBarCount: 0, lastChartAt: 0, prevLast: [],
+  mode: 'simple', side: 'B', picked: false, guideHidden: false, guideKey: '',
 };
 
 // ---------------------------------------------------------------- formatting
@@ -61,13 +63,13 @@ function buildWatch() {
     const tr = h('tr', { tabindex: '0', dataset: { i: String(i) }, 'aria-selected': 'false' },
       h('th', { scope: 'row' }, h('span', { class: 'sym' }, s.sym.replace('.SIM', '')), h('span', { class: 'sym__sfx' }, '.SIM')),
       cells.last, cells.chg, cells.pct, cells.vol, h('td', { class: 'spark-cell' }, spark));
-    tr.addEventListener('click', () => select(i));
+    tr.addEventListener('click', () => { S.picked = true; select(i); });
     tr.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); S.picked = true; select(i); }
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const j = (i + (e.key === 'ArrowDown' ? 1 : -1) + watchRows.length) % watchRows.length;
-        select(j); watchRows[j].tr.focus();
+        S.picked = true; select(j); watchRows[j].tr.focus();
       }
     });
     body.appendChild(tr);
@@ -218,7 +220,7 @@ function renderDepth() {
     r.askSz.style.setProperty('--w', (l.size / max).toFixed(3));
   });
   const spread = s.ask - s.bid;
-  setText($('#depth-meta'), `${s.sym.replace('.SIM', '')} · spread ${spread.toFixed(2)} (${((spread / ((s.ask + s.bid) / 2)) * 1e4).toFixed(1)} bp)`);
+  setText($('#depth-meta'), `${s.sym.replace('.SIM', '')} · spread ${spread.toFixed(2)} (${((spread / ((s.ask + s.bid) / 2)) * 1e4).toFixed(1)} basis points)`);
 }
 
 function prefillLimit(side, price) {
@@ -267,7 +269,7 @@ function renderBlotter() {
       h('td', { class: o.side === 'B' ? 'is-up' : 'is-down' }, o.side === 'B' ? 'BUY' : 'SELL'),
       h('td', { class: 'r num' }, o.qty.toLocaleString('en-US')),
       h('td', {}, o.sym.replace('.SIM', '')),
-      h('td', { class: 'r num' }, o.type === 'limit' ? px(o.limit) : 'MKT'),
+      h('td', { class: 'r num' }, o.type === 'limit' ? px(o.limit) : 'Market'),
       h('td', { class: 'r num' }, o.filled.toLocaleString('en-US')),
       h('td', { class: 'r num' }, px(o.avgPx)),
       h('td', { class: 'status' }, o.status),
@@ -311,11 +313,96 @@ function renderStats() {
   const v = rets.reduce((a, b) => a + (b - mu) ** 2, 0) / Math.max(1, rets.length - 1);
   const rv = Math.sqrt(v * (SECONDS_PER_YEAR / BAR_SECONDS)) * 100;
   const pairs = [
-    ['VWAP', px(vwap(s))], ['Open', px(s.open)], ['Day range', `${px(s.dayLow)} – ${px(s.dayHigh)}`], ['Prev close', px(s.prevClose)],
-    ['Realised vol, 30m', `${rv.toFixed(1)}%`], ['Beta (model)', s.beta.toFixed(2)],
+    ['Volume-weighted average price (VWAP)', px(vwap(s))], ['Open', px(s.open)], ['Day range', `${px(s.dayLow)} – ${px(s.dayHigh)}`], ['Previous close', px(s.prevClose)],
+    ['Volatility, last 30 min (annualised)', `${rv.toFixed(1)}%`], ['Beta to the market (model)', s.beta.toFixed(2)],
   ];
   const dl = clear($('#stats'));
   for (const [k, val] of pairs) dl.appendChild(h('div', { class: 'kv__row' }, h('dt', {}, k), h('dd', { class: 'num' }, val)));
+}
+
+// ---------------------------------------------------------------- learn mode: order form, guide, layout
+function readTicket() {
+  const type = $('#tk-type').value === 'limit' ? 'limit' : 'market';
+  const ticket = { side: S.side, qty: Math.round(Number($('#tk-qty').value)), sym: S.mkt.inst[S.sel].sym, type };
+  if (type === 'limit') ticket.limit = Number($('#tk-limit').value);
+  return ticket;
+}
+
+function renderTicket() {
+  const s = S.mkt.inst[S.sel];
+  setText($('#ticket-meta'), `${s.sym.replace('.SIM', '')} · bid ${px(s.bid)} · ask ${px(s.ask)}`);
+  const t = readTicket();
+  const est = estimateOrder(S.mkt, t);
+  const place = $('#tk-place');
+  setText(place, `Place paper ${t.side === 'B' ? 'buy' : 'sell'} order`);
+  place.classList.toggle('floor-btn--buy', t.side === 'B');
+  place.classList.toggle('floor-btn--sell', t.side === 'S');
+  const out = $('#tk-preview');
+  const key = est.error ? `e${est.error}` : `${s.sym}${t.side}${t.qty}${t.type}${est.avgPx}${est.spreadCostRoundTrip}`;
+  if (out.dataset.key === key) return;
+  out.dataset.key = key;
+  clear(out);
+  if (est.error) { out.dataset.kind = 'err'; out.append(est.error); return; }
+  out.dataset.kind = 'ok';
+  const total = Math.abs(est.notional).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  out.append(
+    `${t.side === 'B' ? 'Buy' : 'Sell'} ${t.qty.toLocaleString('en-US')} ${s.sym} ${t.type === 'limit' ? 'at your limit of' : 'at about'} `,
+    h('b', {}, px(est.avgPx)), ' a share, ', h('b', {}, total), ' in total. ', est.note,
+    ' Buying and selling straight back would lose about ', h('b', {}, est.spreadCostRoundTrip.toFixed(2)), ' to the spread. Simulated, paper only.');
+}
+
+function setSide(side) {
+  S.side = side;
+  $('#tk-side-buy').setAttribute('aria-pressed', String(side === 'B'));
+  $('#tk-side-sell').setAttribute('aria-pressed', String(side === 'S'));
+  renderTicket();
+}
+
+function setOrderType() {
+  const limit = $('#tk-type').value === 'limit';
+  $('#tk-limit').hidden = !limit;
+  $('#tk-limit-label').hidden = !limit;
+  if (limit && !$('#tk-limit').value) $('#tk-limit').value = S.mkt.inst[S.sel].mid.toFixed(2);
+  renderTicket();
+}
+
+function placeTicket() {
+  const t = readTicket();
+  const sym = t.sym.replace('.SIM', '').toLowerCase();
+  const limit = t.type === 'limit' && Number.isFinite(t.limit) ? ` @ ${t.limit.toFixed(2)}` : '';
+  run(`${t.side === 'B' ? 'buy' : 'sell'} ${t.qty} ${sym}${limit}`);
+}
+
+function renderGuide() {
+  const el = $('#guide');
+  const show = S.mode === 'simple' && !S.guideHidden;
+  el.hidden = !show;
+  const k = guideStep({ picked: S.picked, ordered: S.acct.orders.length > 0, holding: S.acct.fills.length > 0 });
+  const key = `${show}${k}`;
+  if (S.guideKey === key) return;
+  S.guideKey = key;
+  document.querySelectorAll('.fp.is-guided').forEach(p => p.classList.remove('is-guided'));
+  const list = clear($('#guide-steps'));
+  GUIDE_STEPS.forEach((st, j) => {
+    const li = h('li', { class: j < k ? 'is-done' : '' }, h('strong', {}, st.title), h('span', {}, st.text));
+    if (j === k) li.setAttribute('aria-current', 'step');
+    list.appendChild(li);
+  });
+  if (k >= GUIDE_STEPS.length) {
+    list.appendChild(h('li', { 'aria-current': 'step' }, h('strong', {}, 'Done'), h('span', {}, 'Switch to Pro when you want the order book and the trade tape.')));
+  } else if (show) {
+    document.querySelector(`[data-panel="${GUIDE_STEPS[k].panel}"]`)?.classList.add('is-guided');
+  }
+}
+
+function setMode(mode) {
+  S.mode = mode === 'pro' ? 'pro' : 'simple';
+  $('#grid').dataset.mode = S.mode;
+  document.querySelectorAll('.floor-mode [data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)));
+  history.replaceState(null, '', S.mode === 'pro' ? '#pro' : location.pathname + location.search);
+  S.guideKey = '';
+  renderGuide();
+  S.chart?.resize();
 }
 
 // ---------------------------------------------------------------- frame loop
@@ -327,6 +414,8 @@ function renderAll() {
   renderTape();
   renderBlotter();
   renderRisk();
+  renderTicket();
+  renderGuide();
   const bars = S.mkt.inst[S.sel].bars.length;
   const now = performance.now();
   if (S.chartDirty || bars !== S.lastBarCount || now - S.lastChartAt > 750) { S.lastBarCount = bars; S.lastChartAt = now; renderChart(); }
@@ -410,7 +499,7 @@ function run(text) {
     case 'load': {
       const i = findInstrument(S.mkt, c.sym);
       if (i < 0) return say(`Unknown symbol ${c.sym}. Symbols: ${S.mkt.inst.map(s => s.sym.replace('.SIM', '')).join(', ')}.`, 'err');
-      select(i); return say(`${S.mkt.inst[i].sym} loaded.`);
+      S.picked = true; select(i); return say(`${S.mkt.inst[i].sym} loaded.`);
     }
     case 'cancel': {
       const n = cancel(S.acct, c.id);
@@ -478,6 +567,16 @@ function wire() {
   };
   $('#ticket-buy').addEventListener('click', () => ticket('buy'));
   $('#ticket-sell').addEventListener('click', () => ticket('sell'));
+  document.querySelectorAll('.floor-mode [data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  $('#tk-side-buy').addEventListener('click', () => setSide('B'));
+  $('#tk-side-sell').addEventListener('click', () => setSide('S'));
+  $('#tk-type').addEventListener('change', setOrderType);
+  $('#tk-qty').addEventListener('input', renderTicket);
+  $('#tk-limit').addEventListener('input', renderTicket);
+  $('#tk-form').addEventListener('submit', e => { e.preventDefault(); placeTicket(); });
+  $('#guide-hide').addEventListener('click', () => { S.guideHidden = true; S.guideKey = ''; renderGuide(); });
+  const gb = $('#glossary-body');
+  for (const [term, about] of GLOSSARY) gb.appendChild(h('tr', {}, h('th', { scope: 'row' }, term), h('td', {}, about)));
   const hb = $('#help-body');
   for (const [usage, about] of HELP) hb.appendChild(h('tr', {}, h('th', { scope: 'row' }, h('code', {}, usage)), h('td', {}, about)));
   $$('.fp').forEach(p => p.setAttribute('tabindex', '-1'));
@@ -496,6 +595,7 @@ function start() {
   buildDepth();
   wire();
   reset(DEFAULT_SEED);
+  setMode(location.hash === '#pro' ? 'pro' : 'simple');
   setInterval(frame, FRAME_MS);
   document.body.dataset.ready = 'true';
 }
