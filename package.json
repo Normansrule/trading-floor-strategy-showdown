@@ -15,7 +15,7 @@
     "electron": "45.4.1",
     "electron-builder": "26.18.0",
     "katex": "0.19.1",
-    "playwright": "1.65.1"
+    "playwright": "1.65.2"
   },
   "type": "module",
   "private": true,
