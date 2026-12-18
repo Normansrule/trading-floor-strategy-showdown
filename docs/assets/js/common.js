@@ -1,6 +1,8 @@
 // Shared helpers for every page: theme toggle, DOM building, formatting, citations, math, chart theming.
 // No innerHTML with data: text goes in via textContent so labels from data files can never inject markup.
 
+import { boot } from './motion.js';
+
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
@@ -272,4 +274,5 @@ export function debounce(fn, ms) {
 
 export function initPage() {
   initThemeToggle();
+  boot();
 }

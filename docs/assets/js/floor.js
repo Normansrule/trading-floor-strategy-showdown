@@ -5,6 +5,7 @@ import { createAccount, submit, onTick, cancel, markToMarket } from '../../engin
 import { parse, complete, HELP, PANELS } from '../../engine/floor/commands.js';
 import { estimateOrder, GUIDE_STEPS, guideStep, GLOSSARY } from '../../engine/floor/guide.js';
 import { $, $$, h, clear, initPage, MINUS } from './common.js';
+import { flip, pop } from './motion.js';
 
 initPage();
 
@@ -259,7 +260,9 @@ function renderBlotter() {
   const body = $('#blotter-body');
   const key = S.acct.orders.map(o => `${o.id}${o.status}${o.filled}`).join('|');
   if (body.dataset.key === key) return;
+  const grew = S.acct.orders.length > Number(body.dataset.n || 0);
   body.dataset.key = key;
+  body.dataset.n = String(S.acct.orders.length);
   clear(body);
   for (const o of [...S.acct.orders].reverse()) {
     const x = o.status === 'working' ? h('button', { type: 'button', class: 'cxl', 'aria-label': `Cancel order ${o.id}`, onclick: () => run(`cancel ${o.id}`) }, '×') : '';
@@ -275,6 +278,7 @@ function renderBlotter() {
       h('td', { class: 'status' }, o.status),
       h('td', {}, x)));
   }
+  if (grew) pop(body.firstElementChild);
   $('#blotter-empty').hidden = S.acct.orders.length > 0;
   const working = S.acct.orders.filter(o => o.status === 'working').length;
   setText($('#blotter-meta'), `${working} working · ${S.acct.fills.length} fills`);
@@ -380,7 +384,9 @@ function renderGuide() {
   const k = guideStep({ picked: S.picked, ordered: S.acct.orders.length > 0, holding: S.acct.fills.length > 0 });
   const key = `${show}${k}`;
   if (S.guideKey === key) return;
+  const advanced = S.guideK !== undefined && k > S.guideK;
   S.guideKey = key;
+  S.guideK = k;
   document.querySelectorAll('.fp.is-guided').forEach(p => p.classList.remove('is-guided'));
   const list = clear($('#guide-steps'));
   GUIDE_STEPS.forEach((st, j) => {
@@ -393,15 +399,18 @@ function renderGuide() {
   } else if (show) {
     document.querySelector(`[data-panel="${GUIDE_STEPS[k].panel}"]`)?.classList.add('is-guided');
   }
+  if (advanced && show) pop(list.children[k - 1]);
 }
 
 function setMode(mode) {
   S.mode = mode === 'pro' ? 'pro' : 'simple';
-  $('#grid').dataset.mode = S.mode;
+  flip('.floor-grid > .fp', () => {
+    $('#grid').dataset.mode = S.mode;
+    S.guideKey = '';
+    renderGuide();
+  });
   document.querySelectorAll('.floor-mode [data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)));
   history.replaceState(null, '', S.mode === 'pro' ? '#pro' : location.pathname + location.search);
-  S.guideKey = '';
-  renderGuide();
   S.chart?.resize();
 }
 
