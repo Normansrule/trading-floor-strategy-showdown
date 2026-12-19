@@ -55,10 +55,35 @@ Tests: `tests/js/diffusion.test.mjs` (JavaScript vs the Python reference `tests/
 a synthetic fixture with a planted lead; known answers; loader integration) and `tests/python/test_reference.py`.
 
 **Real-data result: not yet run.** The cloud environment cannot reach the French library. Run locally:
-`python3 scripts/fetch_french.py && node scripts/diffusion_report.mjs`. The result will be reported as it comes
+`python3 scripts/fetch_french.py && node scripts/diffusion_report.mjs` (it also prints §4 for each strategy). The result will be reported as it comes
 out, including a null.
 
-## 4. Roadmap (each item waits for its gate)
+## 4. Spec: publication decay for every published strategy (built second)
+
+Why: an edge that came from slow information should shrink once a paper tells everyone about it. McLean &
+Pontiff (2016) find an average of about 26% lower returns out of sample and 58% lower after publication across
+97 predictors (label: secondary, CFA Institute digest). `docs/engine/decay.js` asks the same question of each
+strategy the engine runs.
+
+- Input: any monthly return series with its dates (normally a run's `excessNet`, so net of the run's costs),
+  the publication year of the strategy's primary paper, and optionally the last month of the paper's own sample.
+- Post-publication starts in January of the year after the citation year (our choice: no month is stored, and
+  this is the conservative side). The year must equal `docs/data/citations.json` (tested).
+- Windows: whole sample; then either in-sample / after sample before publication / after publication (when the
+  sample end is known) or before / after publication. Each window: T, mean, 12 × mean, annualised Sharpe
+  (mean ÷ sample standard deviation × √12), Newey–West standard error and t of the mean. Fewer than 24 months:
+  unavailable.
+- Regression (McLean–Pontiff style): y_t = a + b₁·PostSample_t + b₂·PostPublication_t + e_t with HAC standard
+  errors (b₁ only when the sample end is known). Available only when every regime has at least 24 months.
+  `relativeChange = b₂ / a`, withheld when a ≤ 0.
+- In-sample ends: **none used yet.** They must be read in each paper before they are added, so today every
+  strategy gets the two-window (before / after publication) split.
+- Covered: Faber 2007, Moskowitz–Ooi–Pedersen 2012, Jegadeesh–Titman 1993, Jegadeesh 1990, Gatev–Goetzmann–Rouwenhorst
+  2006. Not covered: benchmarks, inverse volatility (our construction), mean-variance (Markowitz 1952 predates the data).
+- Caveat: a decline after publication is also consistent with a regime change or bad luck; one strategy's
+  split is weak evidence either way, which is why the t-statistics are shown.
+
+## 5. Roadmap (each item waits for its gate)
 
 | Idea | Source (label) | Data | Gate | Honest expectation |
 |---|---|---|---|---|

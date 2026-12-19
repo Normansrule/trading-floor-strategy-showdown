@@ -225,6 +225,31 @@ def diffusion_expected(ds: dict) -> dict:
             "leadLag": R.lead_lag(ds["dates"], ds["series"], ds["leadLagPeriods"])}
 
 
+def decay_dataset() -> dict:
+    """SYNTHETIC monthly excess returns: 'planted' has mean 0.008 before 1996-01 and 0.002 after (75% decay)."""
+    rng = np.random.default_rng(20261126)
+    dates = [f"{y:04d}-{m:02d}" for y in range(1960, 2021) for m in range(1, 13)]
+    T = len(dates)
+    planted = np.where(np.array(dates) < "1996-01", 0.008, 0.002) + 0.02 * rng.standard_normal(T)
+    noise = 0.03 * rng.standard_normal(T)
+    cases = [
+        {"name": "planted-with-sample-end", "series": "planted", "options": {"publishedYear": 1995, "sampleEnd": "1989-12"}},
+        {"name": "planted-no-sample-end", "series": "planted", "options": {"publishedYear": 1995}},
+        {"name": "noise-late-publication", "series": "noise", "options": {"publishedYear": 2019}},
+        {"name": "noise-early-publication", "series": "noise", "options": {"publishedYear": 1952}},
+    ]
+    return {"note": "SYNTHETIC - seeded random numbers, not market data.", "dates": dates,
+            "series": {"planted": np.round(planted, 12).tolist(), "noise": np.round(noise, 12).tolist()}, "cases": cases}
+
+
+def decay_expected(ds: dict) -> dict:
+    out = {}
+    for c in ds["cases"]:
+        o = c["options"]
+        out[c["name"]] = R.publication_split(ds["dates"], ds["series"][c["series"]], o["publishedYear"], o.get("sampleEnd"))
+    return {"note": "Expected values from the independent Python reference (tests/python/reference.py).", "cases": out}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset")
@@ -259,6 +284,11 @@ def main():
     (FIXTURES / "diffusion-dataset.json").write_text(json.dumps(dds, allow_nan=False) + "\n")
     p = FIXTURES / "expected-diffusion.json"
     p.write_text(json.dumps(diffusion_expected(dds), allow_nan=False) + "\n")
+    print("wrote", p)
+    kds = decay_dataset()
+    (FIXTURES / "decay-dataset.json").write_text(json.dumps(kds, allow_nan=False) + "\n")
+    p = FIXTURES / "expected-decay.json"
+    p.write_text(json.dumps(decay_expected(kds), allow_nan=False) + "\n")
     print("wrote", p)
     p = FIXTURES / "mathx-expected.json"
     p.write_text(json.dumps(mathx_expected(), allow_nan=False, indent=1) + "\n")

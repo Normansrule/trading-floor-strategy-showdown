@@ -243,3 +243,14 @@ def test_momentum_by_size_gap_and_period_boundaries():
     assert out[2]["available"] is False
     assert abs(out[0]["gap"]["mean"] - 0.015) < 1e-12
     assert abs(out[0]["small"]["annMean"] - 12 * out[0]["small"]["mean"]) < 1e-15
+
+
+def test_publication_split_windows_partition_the_sample():
+    import numpy as np
+    dates = [f"{1980 + i // 12:04d}-{i % 12 + 1:02d}" for i in range(240)]
+    y = np.where(np.arange(240) < 120, 0.01, 0.0025) + 0.001 * np.cos(np.arange(240))
+    out = R.publication_split(dates, y, 1989, "1984-12")
+    T = {w["id"]: w["T"] for w in out["windows"]}
+    assert out["postPublicationStart"] == "1990-01"
+    assert T["in-sample"] + T["post-sample-pre-publication"] + T["post-publication"] == T["full"] == 240
+    assert abs(out["regression"]["relativeChange"] - (-0.75)) < 0.01
