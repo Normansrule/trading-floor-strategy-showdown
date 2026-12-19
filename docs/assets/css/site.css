@@ -794,3 +794,20 @@ table.oss .lic { font-size: .8125rem; }
   .floor-grid[data-max="blotter"] > [data-panel="blotter"], .floor-grid[data-max="tape"] > [data-panel="tape"],
   .floor-grid[data-max="ticket"] > [data-panel="ticket"] { display: flex; grid-area: auto; }
 }
+
+/* ---------------------------------------------------------------- motion (docs/assets/js/motion.js)
+   Decoration only. Transform and opacity only. Nothing here applies under prefers-reduced-motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .motion-pending .page-intro > *,
+  .motion-pending :is(.panel, .fig, .card, .term, .term-chart, .floor-about),
+  .motion-pending .floor-grid > .fp { opacity: 0; }
+}
+.mx-mask { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: .08em; margin-bottom: -.08em; }
+.mx-word { display: inline-block; will-change: transform; }
+.mx-rule { display: block; width: min(240px, 40%); height: 6px; margin: -8px 0 2px; overflow: visible; } /* net zero height: no layout shift */
+.mx-rule line { stroke: var(--accent); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.floor-guide__steps li.is-done { transform-origin: left center; }
+@media print {
+  .page-intro > *, .panel, .fig, .card, .term, .term-chart, .floor-about, .fp, .mx-word { opacity: 1 !important; transform: none !important; }
+  .mx-rule { display: none; }
+}

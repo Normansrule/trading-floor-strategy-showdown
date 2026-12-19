@@ -11,6 +11,7 @@
   },
   "license": "MIT",
   "devDependencies": {
+    "animejs": "5.1.0",
     "echarts": "6.1.0",
     "electron": "45.4.1",
     "electron-builder": "26.18.0",
