@@ -49,6 +49,9 @@ jobs:
       - name: Vendored libraries match docs/vendor/SHA256SUMS
         run: sha256sum --check --strict docs/vendor/SHA256SUMS
 
+      - name: Vendored libraries match the versions pinned in package.json
+        run: node scripts/vendor.mjs --check
+
       # Local-only French snapshot (from the linearmodels package) so the real-data cross-check runs in CI.
       # It is written to the gitignored docs/data/local/ and is never committed, uploaded or deployed.
       - name: Build local French snapshot (not committed or deployed)
