@@ -23,6 +23,7 @@ NAV = [
     ("market-making.html", "Market making"),
     ("atlas.html", "Algorithm atlas"),
     ("floor.html", "Trading floor"),
+    ("macro.html", "Macro board"),
     ("terminal.html", "Terminal"),
     ("metrics.html", "Metrics"),
     ("open-source.html", "Open source"),

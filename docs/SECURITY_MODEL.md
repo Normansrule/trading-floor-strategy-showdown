@@ -76,6 +76,19 @@ private `app://showdown/` scheme handled in the main process.
   made by the main process after the user confirms, to an exact-URL allowlist (`FRENCH_FILES` in
   `docs/engine/data/loaders.js`), in a separate in-memory session, 25 MB cap per file, parsed by the same tested
   code as the browser (zip limits, CSV parser), and saved to `<userData>/data/french.json`. Nothing is uploaded.
+- **Macro board downloads** ([ADR 0002](adr/0002-macro-data-without-a-bridge.md)): **Data → Macro board: update data**,
+  after the user confirms, makes main-process requests in a separate in-memory session to exactly two hosts and the
+  paths the board uses (`isMacroUrl` in `desktop/electron/macro.mjs`): `api.stlouisfed.org` (four FRED endpoints) and
+  `home.treasury.gov` (the yearly par-yield-curve CSV). One request at a time, at least 500 ms apart, 20 s timeout,
+  5 MB cap, redirects off the allowlist refused. The result is **held in memory only** (FRED's terms bar storing its
+  content) and served at `app://showdown/data/session/macro.json`; nothing is written to disk or uploaded.
+- **FRED API key** (ADR 0002): entered in a separate modal window with its own in-memory session, which can reach only
+  `app://keyentry/` (three bundled files and one `POST /save` with a per-window nonce, 1 KB cap). The main window's
+  session does not route that origin. The key is validated, encrypted with the asynchronous `safeStorage` API and
+  written to `<userData>/fred-key.bin` (0600); where no real key store exists (Linux `basic_text`), it is kept in
+  memory for the session instead. It is appended to FRED URLs only at request time, scrubbed from error messages,
+  never logged, never sent to another host and never returned to a page. **Data → Macro board: remove FRED API key**
+  deletes it and clears the data in memory.
 - **Shiller data:** one exact URL (a pinned commit of `datasets/s-and-p-500` on raw.githubusercontent.com) may be
   fetched, by the page on request or by **Data → Download Shiller S&P Composite data…**; every remote copy must match
   the pinned SHA-256 before it is parsed. The CSP `connect-src` names that exact URL, so no other GitHub path is
@@ -88,13 +101,19 @@ private `app://showdown/` scheme handled in the main process.
   attestation (`gh attestation verify <file> -R Normansrule/trading-floor-strategy-showdown`). They are **not code-signed** yet, so
   Windows SmartScreen and macOS Gatekeeper will warn on first launch.
 
-### 2.3c Trading floor (`docs/floor.html`) and the planned preload bridge
+### 2.3c Trading floor (`docs/floor.html`), macro board (`docs/macro.html`) and the planned preload bridge
 
 - **In force now:** the floor runs on a **simulated** market generated in the page (`docs/engine/floor/`). It makes no
   network requests, stores nothing (paper orders live in memory and vanish with the tab), and writes data values with
   `textContent` only. `tests/js/floor.test.mjs` fails if any floor module names a remote URL, calls `fetch`,
   `XMLHttpRequest`, `WebSocket`, `EventSource` or `sendBeacon`, uses `innerHTML`/`eval`, or touches browser storage, and
   checks the page keeps the shared CSP, the disclaimer and the simulated/paper labels.
+- **Macro board, in force:** on the website the board shows synthetic data generated in the page. In the desktop app
+  it reads one same-origin path the main process serves from memory (§2.3b); it has no bridge, no key and no network.
+  `tests/js/macro.test.mjs` fails if a macro module calls `fetch` (the page may fetch only that one path), uses
+  `XMLHttpRequest`, `WebSocket`, `innerHTML`, `eval` or browser storage, or if the page loses the FRED notice, the Terms
+  of Use link, the disclaimer or the SYNTHETIC label. The desktop launch test checks the page cannot reach
+  `app://keyentry/` and has no bridge.
 - **Planned, not built:** real delayed data and broker **paper** orders need a preload bridge. Its shape is fixed in
   [ADR 0001](adr/0001-preload-bridge.md): five named functions through `contextBridge`, arguments validated in the preload
   and again in the main process, IPC sender checked against `app://showdown/`, keys entered in a main-process dialog and

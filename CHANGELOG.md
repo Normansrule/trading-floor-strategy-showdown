@@ -17,6 +17,12 @@ Release notes for every version. Versions up to v0.3.0 were published as "Strate
   Nothing is fetched or stored.
 - ADR 0001 proposes the narrow preload bridge the floor will need for real delayed data and broker paper orders
   (not built; the desktop app still has no preload script and no IPC).
+- New **Macro board** page (`macro.html`): Treasury par yield curve (latest, a month and a year earlier), 10Y−2Y and
+  10Y−3M spreads, five FRED® series with their value as first published and their revisions, and a 45-day release
+  calendar. Synthetic data on the website. In the desktop app, **Data → Macro board** downloads real data with your
+  own FRED API key (kept with the asynchronous `safeStorage` API), held in memory only because FRED's terms bar storing
+  its data; copyrighted series need your confirmation of personal use. No preload script or IPC (ADR 0002). Numbers
+  cross-checked against an independent Python reference to 1e-9.
 
 ## v0.3.0 (2026-10-05)
 How markets move, market timing, algorithm atlas, terminal and open-source survey pages.

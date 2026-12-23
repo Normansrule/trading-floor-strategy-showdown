@@ -52,6 +52,44 @@ try {
   assert.equal(floor.rows, 8, 'watchlist rendered');
   assert.ok(floor.canvas >= 1, 'chart rendered');
   assert.deepEqual(floorErrors, []);
+
+  // The macro board: synthetic until the user downloads data; no bridge; the key window's origin is unreachable.
+  const macroErrors = [];
+  win.on('pageerror', e => macroErrors.push(String(e)));
+  await win.goto('app://showdown/macro.html');
+  await win.waitForFunction(() => document.querySelectorAll('#series-body tr').length > 0, null, { timeout: 30000 });
+  const macro = await win.evaluate(async () => ({
+    badge: document.querySelector('#mode-badge').textContent,
+    session: (await fetch('data/session/macro.json')).status,
+    keyOrigin: await fetch('app://keyentry/index.html').then(r => r.status, () => 'blocked'),
+    bridge: typeof window.floorBridge,
+  }));
+  assert.equal(macro.badge, 'SYNTHETIC', 'synthetic until Data → Macro board: update data');
+  assert.equal(macro.session, 404, 'no macro data in memory yet');
+  assert.equal(macro.keyOrigin, 'blocked', 'the main window cannot reach the key window\'s origin');
+  assert.equal(macro.bridge, 'undefined');
+  assert.deepEqual(macroErrors, []);
+
+  // The FRED key window: opened from the Data menu, separate session, key posted once, never visible to the page.
+  await app.evaluate(({ Menu }) => {
+    const data = Menu.getApplicationMenu().items.find(i => i.label === 'Data');
+    data.submenu.items.find(i => i.label.startsWith('Macro board: set FRED API key')).click();
+  });
+  const keyWin = await app.waitForEvent('window', { timeout: 15000 });
+  await keyWin.waitForLoadState('load');
+  assert.equal(keyWin.url(), 'app://keyentry/index.html');
+  assert.ok(await keyWin.evaluate(() => typeof require === 'undefined' && typeof process === 'undefined'), 'no Node.js in the key window');
+  assert.equal(await keyWin.evaluate(() => fetch('https://example.com/').then(() => 'reached', () => 'blocked')), 'blocked');
+  await keyWin.fill('#key', 'not-a-key');
+  await keyWin.click('button[type="submit"]');
+  await keyWin.waitForFunction(() => /32 lower-case/.test(document.querySelector('#msg').textContent), null, { timeout: 10000 });
+  const fakeKey = 'k1'.repeat(16); // fake, deliberately low-entropy
+  await keyWin.fill('#key', fakeKey);
+  await keyWin.click('button[type="submit"]');
+  await keyWin.waitForFunction(() => /Saved|memory/.test(document.querySelector('#msg').textContent), null, { timeout: 10000 });
+  assert.equal(await keyWin.inputValue('#key'), '', 'the field is cleared');
+  const leaked = await win.evaluate(k => document.documentElement.outerHTML.includes(k), fakeKey);
+  assert.equal(leaked, false);
   console.log('desktop launch OK:', status.trim());
 } finally {
   await app.close();
