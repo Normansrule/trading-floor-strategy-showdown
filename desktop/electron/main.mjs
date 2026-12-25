@@ -13,9 +13,13 @@
 //   • the page's own Content Security Policy is sent as a response header on every app:// response;
 //   • new windows are refused; https links open in the system browser; navigation away from app:// is refused;
 //   • all permission requests (camera, notifications, …) are denied;
-//   • the only outbound requests are the French library downloads, made by the main process, to an allowlist of
-//     exact URLs, after the user confirms, with a size cap.
-import { app, BrowserWindow, Menu, dialog, protocol, session, shell } from 'electron';
+//   • the only outbound requests are the French library downloads and the macro board downloads (FRED and Treasury),
+//     made by the main process, to exact URL/host allowlists, after the user confirms, with a size cap;
+//   • macro board data are kept in memory only and served to the page at app://showdown/data/session/macro.json;
+//     the user's FRED key is entered in a separate window with its own session (ADR 0002) and kept with the
+//     asynchronous safeStorage API.
+import { app, BrowserWindow, Menu, dialog, protocol, safeStorage, session, shell } from 'electron';
+import { randomBytes } from 'node:crypto';
 import { promises as fsp, createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import path from 'node:path';
@@ -27,6 +31,10 @@ import { FRENCH_FILES, FRENCH_LIBRARY_URL, loadFrenchFiles } from '../../docs/en
 import { SHILLER_SOURCE, parseShillerCsv } from '../../docs/engine/data/shiller.js';
 import { sha256Hex } from '../../docs/engine/hash.js';
 import { migrateLegacyData } from './migrate.mjs';
+import { downloadMacro, isMacroUrl, isFredKey, scrub, SESSION_DATA_PATH, MAX_RESPONSE_BYTES, TIMEOUT_MS } from './macro.mjs';
+import { createKeyEntryHandler, isKeyEntryRequest, KEY_START_URL, KEY_ORIGIN } from './keyentry.mjs';
+import { FRED_NOTICE } from '../../docs/engine/macro/fred.js';
+import { FRED_SERIES } from '../../docs/engine/macro/catalog.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DOCS_ROOT = path.resolve(HERE, '..', '..', 'docs');
@@ -35,6 +43,15 @@ const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024; // each French zip is well under 1 
 
 const dataRoot = () => path.join(app.getPath('userData'), 'data');
 const datasetPath = () => path.join(dataRoot(), 'french.json');
+const fredKeyPath = () => path.join(app.getPath('userData'), 'fred-key.bin'); // encrypted with safeStorage, never plain text
+const FRED_TERMS_URL = 'https://fred.stlouisfed.org/docs/api/terms_of_use.html';
+
+// Macro board state: held in memory only and gone when the app quits (FRED's terms bar storing its content).
+let macroSession = null;     // JSON text served at app://showdown/data/session/macro.json
+let memoryFredKey = null;    // only when the system has no secure key store
+let keyWindow = null;
+let keyNonce = null;
+let includeOptionalSeries = false;
 
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } },
@@ -47,6 +64,10 @@ const headers = securityHeaders(pageCsp(DOCS_ROOT));
 
 async function handleAppRequest(request) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers });
+  if (new URL(request.url).pathname === SESSION_DATA_PATH) {
+    if (!macroSession) return new Response('Not found', { status: 404, headers });
+    return new Response(request.method === 'HEAD' ? null : macroSession, { status: 200, headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8' } });
+  }
   const file = mapAppUrl(request.url, { docsRoot: DOCS_ROOT, dataRoot: dataRoot() });
   if (!file) return new Response('Not found', { status: 404, headers });
   try {
@@ -166,6 +187,132 @@ async function downloadShillerData() {
   }
 }
 
+// ---------------------------------------------------------------- macro board (docs/adr/0002-macro-data-without-a-bridge.md)
+async function secureStoreUsable() {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) return false;
+  // On Linux without a keyring Electron falls back to a fixed, well-known key ('basic_text'): not secret, so not used.
+  return !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text');
+}
+
+async function saveFredKey(key) {
+  if (!isFredKey(key)) throw new Error('invalid key');
+  if (await secureStoreUsable()) {
+    const enc = await safeStorage.encryptStringAsync(key);
+    await fsp.mkdir(app.getPath('userData'), { recursive: true });
+    await fsp.writeFile(fredKeyPath(), enc, { mode: 0o600 });
+    memoryFredKey = null;
+    return 'stored';
+  }
+  memoryFredKey = key;
+  return 'memory';
+}
+
+async function loadFredKey() {
+  if (memoryFredKey) return memoryFredKey;
+  try {
+    const { result } = await safeStorage.decryptStringAsync(await fsp.readFile(fredKeyPath()));
+    return isFredKey(result) ? result : null;
+  } catch { return null; }
+}
+
+let keySessionReady = false;
+async function openKeyWindow() {
+  if (keyWindow && !keyWindow.isDestroyed()) { keyWindow.focus(); return; }
+  const ses = session.fromPartition('macro-key'); // in-memory, separate from the trading pages
+  if (!keySessionReady) {
+    const dir = path.join(HERE, 'key-entry');
+    const files = {};
+    for (const f of ['index.html', 'key-entry.js', 'key-entry.css']) files[f] = await fsp.readFile(path.join(dir, f), 'utf8');
+    ses.protocol.handle(SCHEME, createKeyEntryHandler({
+      files,
+      nonce: () => keyNonce,
+      saveKey: async key => {
+        const where = await saveFredKey(key);
+        setTimeout(() => { if (keyWindow && !keyWindow.isDestroyed()) keyWindow.close(); }, 1500);
+        return where;
+      },
+    }));
+    ses.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !isKeyEntryRequest(details.url) }));
+    ses.setPermissionRequestHandler((_wc, _p, callback) => callback(false));
+    ses.setPermissionCheckHandler(() => false);
+    keySessionReady = true;
+  }
+  keyNonce = randomBytes(24).toString('base64url');
+  keyWindow = new BrowserWindow({
+    parent: mainWindow, modal: true, width: 560, height: 470, resizable: false, minimizable: false, title: 'FRED API key',
+    webPreferences: { partition: 'macro-key', sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, devTools: false, spellcheck: false },
+  });
+  keyWindow.removeMenu();
+  keyWindow.webContents.setWindowOpenHandler(({ url }) => { if (isExternalLinkAllowed(url)) shell.openExternal(url); return { action: 'deny' }; });
+  keyWindow.webContents.on('will-navigate', (event, url) => {
+    if (url.startsWith(`${KEY_ORIGIN}/`)) return;
+    event.preventDefault();
+    if (isExternalLinkAllowed(url)) shell.openExternal(url);
+  });
+  keyWindow.on('closed', () => { keyWindow = null; keyNonce = null; });
+  keyWindow.loadURL(KEY_START_URL);
+}
+
+async function removeFredKey() {
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: 'warning', buttons: ['Remove', 'Cancel'], defaultId: 1, cancelId: 1,
+    message: 'Remove your FRED API key from this computer?', detail: 'The macro board data in memory are cleared too.',
+  });
+  if (response !== 0) return;
+  memoryFredKey = null;
+  macroSession = null;
+  await fsp.rm(fredKeyPath(), { force: true });
+}
+
+async function macroGet(url) {
+  if (!isMacroUrl(url)) throw new Error('not on the macro board allowlist');
+  // A separate in-memory session: the window's session cancels every non-app:// request.
+  const res = await session.fromPartition('macro-downloads').fetch(url, { bypassCustomProtocolHandlers: true, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (!isMacroUrl(res.url || url)) throw new Error('redirected off the allowlist');
+  const buf = new Uint8Array(await res.arrayBuffer());
+  if (buf.length > MAX_RESPONSE_BYTES) throw new Error('response larger than expected');
+  return { ok: res.ok, status: res.status, text: new TextDecoder().decode(buf) };
+}
+
+async function updateMacroData() {
+  const key = await loadFredKey();
+  const optional = FRED_SERIES.filter(s => s.optional).map(s => s.label).join(', ');
+  const { response, checkboxChecked } = await dialog.showMessageBox(mainWindow, {
+    type: 'question', buttons: ['Download', 'Cancel'], defaultId: 0, cancelId: 1, title: 'Macro board',
+    message: 'Download the macro board data?',
+    detail: [
+      'U.S. Treasury par yield curve (this year and last) from home.treasury.gov.',
+      key ? 'FRED: five economic series with their revision history, and their release dates, from api.stlouisfed.org with your own API key.'
+        : 'No FRED API key is set, so FRED series are skipped (Data → Macro board: set FRED API key).',
+      '',
+      FRED_NOTICE,
+      `By downloading FRED data you agree to the FRED® API Terms of Use: ${FRED_TERMS_URL}`,
+      '',
+      'Everything is kept in memory only and discarded when you quit. Nothing is uploaded.',
+    ].join('\n'),
+    checkboxLabel: key ? `Also download: ${optional} (third-party data; asks you to confirm personal use)` : undefined,
+    checkboxChecked: includeOptionalSeries,
+  });
+  if (response !== 0) return;
+  includeOptionalSeries = !!checkboxChecked;
+  const confirmCopyright = async meta => {
+    const r = await dialog.showMessageBox(mainWindow, {
+      type: 'warning', buttons: ['Download for my personal use', 'Skip this series'], defaultId: 1, cancelId: 1, title: 'Copyrighted series',
+      message: `“${meta.title}” (${meta.id}) is owned by a third party.`,
+      detail: `FRED marks it with a copyright notice:\n\n${meta.notes.slice(0, 500)}\n\nFRED's terms allow third-party series for your own personal use only; any other use needs the owner's permission. The values are kept in memory only, for this session.`,
+    });
+    return r.response === 0;
+  };
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const payload = await downloadMacro({ get: macroGet, key, now: today, includeOptional: includeOptionalSeries, confirmCopyright });
+    macroSession = JSON.stringify(payload);
+    mainWindow.loadURL(`${SCHEME}://${HOST}/macro.html`);
+  } catch (err) {
+    dialog.showErrorBox('Macro board download failed', scrub(err.message, key));
+  }
+}
+
 async function removeFrenchData() {
   const { response } = await dialog.showMessageBox(mainWindow, {
     type: 'warning', buttons: ['Remove', 'Cancel'], defaultId: 1, cancelId: 1,
@@ -186,6 +333,11 @@ function buildMenu() {
       submenu: [
         { label: 'Download French Data Library files…', click: () => downloadFrenchData() },
         { label: 'Download Shiller S&P Composite data…', click: () => downloadShillerData() },
+        { type: 'separator' },
+        { label: 'Macro board: set FRED API key…', click: () => openKeyWindow() },
+        { label: 'Macro board: update data…', click: () => updateMacroData() },
+        { label: 'Macro board: remove FRED API key…', click: () => removeFredKey() },
+        { type: 'separator' },
         { label: 'Show data folder', click: async () => { await fsp.mkdir(dataRoot(), { recursive: true }); shell.openPath(dataRoot()); } },
         { label: 'Remove downloaded data…', click: () => removeFrenchData() },
         { type: 'separator' },
