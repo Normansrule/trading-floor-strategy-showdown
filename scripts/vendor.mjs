@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Copy the pinned browser libraries from node_modules into docs/vendor/ and rewrite docs/vendor/SHA256SUMS.
 // Run after changing the echarts, katex or animejs version in package.json:   npm ci && npm run vendor
+// CI runs `node scripts/vendor.mjs --check`: it writes nothing and fails if docs/vendor/ differs from the installed
+// packages, so a version bump (for example from Dependabot) cannot land without the re-vendored files.
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,6 +17,14 @@ const FILES = [
   ['node_modules/animejs/dist/bundles/anime.esm.min.js', 'docs/vendor/animejs/anime.esm.min.js'],
   ['node_modules/animejs/LICENSE.md', 'docs/vendor/animejs/LICENSE.md'],
 ];
+if (process.argv.includes('--check')) {
+  const stale = FILES.filter(([from, to]) =>
+    !existsSync(path.join(ROOT, to)) || !readFileSync(path.join(ROOT, from)).equals(readFileSync(path.join(ROOT, to))));
+  for (const [from, to] of stale) console.error(`::error file=${to}::${to} differs from ${from}. Run: npm ci && npm run vendor`);
+  if (stale.length) process.exit(1);
+  console.log(`docs/vendor/ matches the installed packages (${FILES.length} files).`);
+  process.exit(0);
+}
 for (const [from, to] of FILES) {
   mkdirSync(path.dirname(path.join(ROOT, to)), { recursive: true });
   copyFileSync(path.join(ROOT, from), path.join(ROOT, to));

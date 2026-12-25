@@ -17,6 +17,9 @@ Release notes for every version. Versions up to v0.3.0 were published as "Strate
   Nothing is fetched or stored.
 - ADR 0001 proposes the narrow preload bridge the floor will need for real delayed data and broker paper orders
   (not built; the desktop app still has no preload script and no IPC).
+- The site now really serves KaTeX 0.19.1. The October Dependabot bump changed package.json but left KaTeX 0.18.10 in
+  `docs/vendor/`; CI now runs `node scripts/vendor.mjs --check`, which fails when a vendored file differs from the
+  installed package.
 
 ## v0.3.0 (2026-10-05)
 How markets move, market timing, algorithm atlas, terminal and open-source survey pages.
