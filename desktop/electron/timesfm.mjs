@@ -147,9 +147,17 @@ export function createTimesfm(ctx) {
     child = null; win()?.setProgressBar(-1); ctx.onChange();
     try {
       if (code !== 0) throw new Error(code === 'SIGTERM' || code === 'SIGKILL' ? 'Stopped.' : `Python exited with ${code}.\n\n${stderr.slice(-2000)}`);
-      const st = await fsp.stat(tmp);
-      if (st.size > SUMMARY_MAX_BYTES) throw new Error('the summary is larger than expected');
-      const summary = wrapSummary(JSON.parse(await fsp.readFile(tmp, 'utf8')), { computedAt: new Date().toISOString(), versions: check.versions });
+      // One handle for the size check and the read, so the file cannot change in between.
+      const fh = await fsp.open(tmp, 'r');
+      let text;
+      try {
+        if ((await fh.stat()).size > SUMMARY_MAX_BYTES) throw new Error('the summary is larger than expected');
+        const buf = Buffer.alloc(SUMMARY_MAX_BYTES + 1);
+        const { bytesRead } = await fh.read(buf, 0, buf.length, 0);
+        if (bytesRead > SUMMARY_MAX_BYTES) throw new Error('the summary is larger than expected');
+        text = buf.subarray(0, bytesRead).toString('utf8');
+      } finally { await fh.close(); }
+      const summary = wrapSummary(JSON.parse(text), { computedAt: new Date().toISOString(), versions: check.versions });
       await fsp.mkdir(ctx.dataRoot(), { recursive: true });
       await fsp.writeFile(path.join(ctx.dataRoot(), SUMMARY_NAME), JSON.stringify(summary));
       await dialog.showMessageBox(win(), { type: 'info', message: 'TimesFM evaluation finished.', detail: `${Math.round((Date.now() - startedAt) / 60000)} minutes. The Forecast skill card in the Backtest lab now shows your record.` });
