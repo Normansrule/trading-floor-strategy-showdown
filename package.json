@@ -13,10 +13,10 @@
   "devDependencies": {
     "animejs": "5.1.0",
     "echarts": "6.1.0",
-    "electron": "45.4.1",
+    "electron": "45.7.0",
     "electron-builder": "26.18.0",
     "katex": "0.19.1",
-    "playwright": "1.65.1"
+    "playwright": "1.66.0"
   },
   "type": "module",
   "private": true,

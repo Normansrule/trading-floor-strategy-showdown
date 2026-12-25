@@ -23,6 +23,9 @@ Release notes for every version. Versions up to v0.3.0 were published as "Strate
   own FRED API key (kept with the asynchronous `safeStorage` API), held in memory only because FRED's terms bar storing
   its data; copyrighted series need your confirmation of personal use. No preload script or IPC (ADR 0002). Numbers
   cross-checked against an independent Python reference to 1e-9.
+- The site now really serves KaTeX 0.19.1. The October Dependabot bump changed package.json but left KaTeX 0.18.10 in
+  `docs/vendor/`; CI now runs `node scripts/vendor.mjs --check`, which fails when a vendored file differs from the
+  installed package.
 
 ## v0.3.0 (2026-10-05)
 How markets move, market timing, algorithm atlas, terminal and open-source survey pages.
