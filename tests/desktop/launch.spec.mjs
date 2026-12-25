@@ -68,6 +68,28 @@ try {
   const label = await win.evaluate(() => document.body.textContent.includes('Downloaded with the desktop app'));
   assert.ok(label, 'source labelled as desktop-downloaded data');
   console.log('desktop app-data dataset OK');
+
+  // Backtest lab (G7): runs on the local dataset, checks on by default, no TimesFM record yet, Lab menu present.
+  const labErrors = [];
+  win.on('pageerror', e => labErrors.push(String(e)));
+  await win.goto('app://showdown/lab.html');
+  await win.waitForFunction(() => /settings ·/.test(document.querySelector('#lab-msg')?.textContent || ''), null, { timeout: 30000 });
+  const lab = await win.evaluate(() => ({
+    badge: document.querySelector('#lab-data-badge').textContent, level: document.querySelector('#lab-verdict').dataset.level,
+    pbo: document.querySelector('#lab-check-pbo').checked, dsr: document.querySelector('#lab-check-dsr').checked,
+    card: document.querySelector('#lab-fc-body').textContent, bridge: typeof window.floorBridge,
+  }));
+  assert.equal(lab.badge, 'FRENCH DATA (LOCAL)');
+  assert.ok(lab.pbo && lab.dsr, 'both overfitting checks on by default');
+  assert.ok(['pass', 'fail', 'insufficient'].includes(lab.level), `verdict ${lab.level}`);
+  assert.match(lab.card, /No TimesFM record on this computer/);
+  assert.equal(lab.bridge, 'undefined');
+  assert.deepEqual(labErrors, []);
+  const menu = await app2.evaluate(({ Menu }) => Menu.getApplicationMenu().items.map(i => [i.label, i.submenu?.items.map(x => x.label).filter(Boolean)]));
+  const labMenu = menu.find(([l]) => l === 'Lab');
+  assert.ok(labMenu, 'Lab menu');
+  assert.ok(labMenu[1].some(l => /TimesFM: download the weights/.test(l)));
+  console.log('desktop backtest lab OK');
 } finally {
   await app2.close();
 }

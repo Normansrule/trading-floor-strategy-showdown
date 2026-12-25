@@ -14,7 +14,9 @@
 //   • new windows are refused; https links open in the system browser; navigation away from app:// is refused;
 //   • all permission requests (camera, notifications, …) are denied;
 //   • the only outbound requests are the French library downloads, made by the main process, to an allowlist of
-//     exact URLs, after the user confirms, with a size cap.
+//     exact URLs, after the user confirms, with a size cap; and, on request, the pinned TimesFM 2.5 weights from an
+//     exact-host allowlist, checked against their SHA-256 (desktop/electron/timesfm.mjs, ADR 0004);
+//   • the one child process is the user's own Python running the TimesFM evaluation offline (ADR 0004).
 import { app, BrowserWindow, Menu, dialog, protocol, session, shell } from 'electron';
 import { promises as fsp, createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
@@ -27,6 +29,7 @@ import { FRENCH_FILES, FRENCH_LIBRARY_URL, loadFrenchFiles } from '../../docs/en
 import { SHILLER_SOURCE, parseShillerCsv } from '../../docs/engine/data/shiller.js';
 import { sha256Hex } from '../../docs/engine/hash.js';
 import { migrateLegacyData } from './migrate.mjs';
+import { createTimesfm } from './timesfm.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DOCS_ROOT = path.resolve(HERE, '..', '..', 'docs');
@@ -43,6 +46,8 @@ app.enableSandbox();
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let mainWindow = null;
+// TimesFM sidecar (docs/adr/0004-timesfm-sidecar.md): weights download and a local Python child, driven from the Lab menu.
+const timesfm = createTimesfm({ getWindow: () => mainWindow, dataRoot, onChange: () => buildMenu() });
 const headers = securityHeaders(pageCsp(DOCS_ROOT));
 
 async function handleAppRequest(request) {
@@ -192,6 +197,14 @@ function buildMenu() {
         isMac ? { role: 'close' } : { role: 'quit' },
       ],
     },
+    {
+      label: 'Lab',
+      submenu: [
+        { label: 'Open the backtest lab', click: () => mainWindow?.loadURL(`${SCHEME}://${HOST}/lab.html`) },
+        { type: 'separator' },
+        ...timesfm.menuItems(),
+      ],
+    },
     { role: 'editMenu' },
     {
       label: 'View',
@@ -221,6 +234,7 @@ app.on('web-contents-created', (_e, contents) => {
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('before-quit', () => timesfm.stop());
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 
 app.whenReady().then(() => {

@@ -795,6 +795,45 @@ table.oss .lic { font-size: .8125rem; }
   .floor-grid[data-max="ticket"] > [data-panel="ticket"] { display: flex; grid-area: auto; }
 }
 
+/* ---------------------------------------------------------------- backtest lab (docs/lab.html) */
+.lab-bar { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; }
+.lab-bar__title { margin: 0; font: 13px var(--font-ui); min-width: 0; }
+.lab-bar__title b { font-family: var(--f-mono); letter-spacing: .04em; margin-right: 6px; }
+.lab-grid { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
+.lab-form { display: flex; flex-direction: column; gap: 4px; }
+.lab-axis, .lab-checks { border: 1px solid var(--f-grid); border-radius: 4px; margin: 4px 0 0; padding: 4px 8px 8px; min-width: 0; }
+.lab-axis legend, .lab-checks legend { padding: 0 4px; }
+.lab-axis__range { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.lab-axis__range label { display: flex; flex-direction: column; gap: 2px; font: 600 11px var(--font-ui); color: var(--f-faint); }
+.lab-checks label { display: flex; gap: 8px; align-items: center; font: 13px var(--font-ui); padding: 3px 0; }
+.lab-checks input { accent-color: var(--f-accent); width: 16px; height: 16px; }
+.lab-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; }
+.lab-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lab-help { margin: 4px 0; font: 12.5px/1.45 var(--font-ui); color: var(--f-dim); }
+.lab-baserate { padding: 0 10px; color: var(--f-faint); }
+.lab-verdict { margin: 4px 2px 8px; padding: 8px 10px; border: 1px solid var(--f-rule); border-left-width: 4px; border-radius: 4px; }
+.lab-verdict[data-level="pass"] { border-left-color: var(--f-up); }
+.lab-verdict[data-level="fail"] { border-left-color: var(--f-down); }
+.lab-verdict[data-level="unchecked"], .lab-verdict[data-level="insufficient"] { border-left-color: var(--f-amber); }
+.lab-verdict__head { margin: 0 0 4px; font: 600 14px/1.35 var(--font-ui); color: var(--f-ink); }
+.lab-verdict__reasons { margin: 0; padding-left: 18px; font: 12.5px/1.45 var(--font-ui); color: var(--f-dim); }
+.lab .kv { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 3px 14px; border-top: 0; font-size: 12.5px; }
+.lab .kv dt { white-space: normal; }
+.lab .kv dd { white-space: normal; }
+.lab-rows tbody th { font-weight: 400; }
+.lab-rows tr.is-best { background: var(--f-sel); box-shadow: inset 2px 0 0 var(--f-accent); }
+.lab-tag { font: 700 10px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--f-accent); }
+.lab-chart { min-height: 280px; height: 300px; }
+.lab-fc { margin: 6px 0; }
+.lab-fc tbody th { white-space: normal; min-width: 180px; }
+@media (max-width: 1099px) { .lab-bar { grid-template-columns: minmax(0, 1fr); } [data-panel="rows"] .fp__body { max-height: 360px; } }
+@media (min-width: 1100px) {
+  .lab-grid { grid-template-columns: minmax(320px, 26%) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "setup verdict rows" "setup chart chart" "forecast forecast forecast"; }
+  [data-panel="setup"] { grid-area: setup; } [data-panel="verdict"] { grid-area: verdict; } [data-panel="rows"] { grid-area: rows; }
+  [data-panel="degradation"] { grid-area: chart; } [data-panel="forecast"] { grid-area: forecast; }
+  [data-panel="rows"] .fp__body { max-height: 420px; }
+}
+
 /* ---------------------------------------------------------------- motion (docs/assets/js/motion.js)
    Decoration only. Transform and opacity only. Nothing here applies under prefers-reduced-motion. */
 @media (prefers-reduced-motion: no-preference) {

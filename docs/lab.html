@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en" class="floor-root">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://raw.githubusercontent.com/datasets/s-and-p-500/07b81e6af68239acd65b901a11844d6d95db6ead/data/data.csv; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Backtest lab · Trading Floor Strategy Showdown</title>
+  <meta name="description" content="Try a grid of settings of a published trading strategy and see the best one only next to the probability of backtest overfitting and the deflated Sharpe ratio, both on by default. Plus the out-of-sample record of the TimesFM forecasting model, when you have run it in the desktop app.">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script src="assets/js/theme-init.js"></script>
+  <script src="vendor/echarts/echarts.min.js" defer></script>
+  <script type="module" src="assets/js/lab.js"></script>
+</head>
+<body class="floor-page">
+  <a class="skip-link" href="#lab-setup-h">Skip to the lab</a>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="index.html"><img src="assets/img/favicon.svg" alt="" width="26" height="26">Trading Floor Strategy Showdown</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html">Showdown</a></li>
+          <li><a href="strategies.html">Strategies</a></li>
+          <li><a href="markets.html">How markets move</a></li>
+          <li><a href="timing.html">Market timing</a></li>
+          <li><a href="overfitting.html">Overfitting</a></li>
+          <li><a href="market-making.html">Market making</a></li>
+          <li><a href="atlas.html">Algorithm atlas</a></li>
+          <li><a href="floor.html">Trading floor</a></li>
+          <li><a href="lab.html" aria-current="page">Backtest lab</a></li>
+          <li><a href="terminal.html">Terminal</a></li>
+          <li><a href="metrics.html">Metrics</a></li>
+          <li><a href="open-source.html">Open source</a></li>
+          <li><a href="sources.html">Sources</a></li>
+          <li><a href="disclaimer.html">Disclaimer</a></li>
+        </ul>
+      </nav>
+      <button type="button" class="theme-toggle" id="theme-toggle">Dark theme</button>
+    </div>
+  </header>
+  <div class="notice" role="note">
+    <div class="notice__inner">Hypothetical backtests · not investment advice · no trading. History is a base rate, not a forecast. <a href="disclaimer.html">Read the disclaimer</a></div>
+  </div>
+
+  <main id="main" class="floor lab">
+    <h1 class="visually-hidden">Backtest lab</h1>
+
+    <div class="floor-bar lab-bar">
+      <p class="lab-bar__title"><b>Backtest lab</b> <span class="dim">Try settings; the best one is always shown with its overfitting checks.</span></p>
+      <output class="floor-msg" id="lab-msg" aria-live="polite">Loading data…</output>
+      <div class="floor-status">
+        <span class="floor-badge floor-badge--sim" id="lab-data-badge" data-live title="Where the monthly returns come from">DATA</span>
+        <span class="floor-badge floor-badge--paper" title="Every result on this page is a backtest on past or synthetic data">HYPOTHETICAL</span>
+        <span class="floor-stat"><span class="floor-stat__k">Settings tried on these months</span> <span class="floor-stat__v" id="lab-trials">0</span></span>
+        <button type="button" class="floor-btn" id="lab-forget">Forget tried settings</button>
+      </div>
+    </div>
+
+    <div id="synthetic-banner" class="synthetic-banner" hidden role="alert">
+      <div><strong>Synthetic data: these results say nothing about real markets.</strong>
+      <span>The returns are random numbers with a built-in positive average. In the desktop app, download the French Data Library files from the Data menu to test on real history.</span></div>
+    </div>
+
+    <div class="lab-grid">
+      <section class="fp" data-panel="setup" aria-labelledby="lab-setup-h" tabindex="-1">
+        <header class="fp__head"><h2 id="lab-setup-h" class="fp__title">Set up a test</h2></header>
+        <div class="fp__body">
+          <form class="tk lab-form" id="lab-form" autocomplete="off">
+            <label for="lab-strategy" class="tk__label">Strategy</label>
+            <select id="lab-strategy" class="tk__input"></select>
+            <p class="lab-help" id="lab-strategy-note"></p>
+            <fieldset class="lab-axis" id="lab-axis-0">
+              <legend class="tk__label">Vary</legend>
+              <select class="tk__input lab-axis__param" aria-label="First parameter to vary"></select>
+              <div class="lab-axis__range">
+                <label>From <input class="tk__input" data-k="from" type="number" inputmode="decimal"></label>
+                <label>To <input class="tk__input" data-k="to" type="number" inputmode="decimal"></label>
+                <label>Step <input class="tk__input" data-k="step" type="number" inputmode="decimal"></label>
+              </div>
+            </fieldset>
+            <fieldset class="lab-axis" id="lab-axis-1">
+              <legend class="tk__label">And vary (optional)</legend>
+              <select class="tk__input lab-axis__param" aria-label="Second parameter to vary"></select>
+              <div class="lab-axis__range">
+                <label>From <input class="tk__input" data-k="from" type="number" inputmode="decimal"></label>
+                <label>To <input class="tk__input" data-k="to" type="number" inputmode="decimal"></label>
+                <label>Step <input class="tk__input" data-k="step" type="number" inputmode="decimal"></label>
+              </div>
+            </fieldset>
+            <div class="lab-row">
+              <label class="lab-field"><span class="tk__label">Costs</span>
+                <select id="lab-costs" class="tk__input">
+                  <option value="realistic">Realistic: 10 bp per trade, 50 bp a year to borrow</option>
+                  <option value="naive">None (naive)</option>
+                </select></label>
+            </div>
+            <div class="lab-row">
+              <label class="lab-field"><span class="tk__label">From month (optional)</span><input id="lab-start" class="tk__input" type="month"></label>
+              <label class="lab-field"><span class="tk__label">To month (optional)</span><input id="lab-end" class="tk__input" type="month"></label>
+            </div>
+            <fieldset class="lab-checks">
+              <legend class="tk__label">Overfitting checks (on by default)</legend>
+              <label><input type="checkbox" id="lab-check-pbo" checked> Probability of backtest overfitting</label>
+              <label><input type="checkbox" id="lab-check-dsr" checked> Deflated Sharpe ratio</label>
+            </fieldset>
+            <output class="tk__preview" id="lab-preview" aria-live="polite"></output>
+            <button type="submit" class="floor-btn floor-btn--buy tk__place" id="lab-run">Run the settings</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="fp" data-panel="verdict" aria-labelledby="lab-verdict-h">
+        <header class="fp__head"><h2 id="lab-verdict-h" class="fp__title">Overfitting checks</h2><span class="fp__meta" id="lab-verdict-meta"></span></header>
+        <div class="fp__body">
+          <div class="lab-verdict" id="lab-verdict" data-level="none" aria-live="polite">
+            <p class="lab-verdict__head" id="lab-verdict-head">Run a test to see the checks.</p>
+            <ul class="lab-verdict__reasons" id="lab-verdict-reasons"></ul>
+          </div>
+          <dl class="kv" id="lab-stats"></dl>
+          <p class="lab-help lab-baserate">History is a base rate, not a forecast.</p>
+        </div>
+      </section>
+
+      <section class="fp" data-panel="rows" aria-labelledby="lab-rows-h">
+        <header class="fp__head"><h2 id="lab-rows-h" class="fp__title">Settings tried, best first</h2><span class="fp__meta" id="lab-rows-meta"></span></header>
+        <div class="fp__body fp__body--flush">
+          <table class="ft lab-rows">
+            <caption class="visually-hidden">Every setting in this run, sorted by its full-period Sharpe ratio after costs (excess of T-bills, annualized). The first row is the in-sample best.</caption>
+            <thead><tr><th scope="col">Setting</th><th scope="col" class="r">Sharpe (annualized)</th><th scope="col" class="r">Times best in a split</th></tr></thead>
+            <tbody id="lab-rows-body"></tbody>
+          </table>
+          <p class="fp__empty" id="lab-rows-empty">No run yet.</p>
+        </div>
+      </section>
+
+      <section class="fp" data-panel="degradation" aria-labelledby="lab-deg-h">
+        <header class="fp__head"><h2 id="lab-deg-h" class="fp__title">In-sample winner, out of sample</h2><span class="fp__meta" id="lab-deg-meta"></span></header>
+        <p class="fp__hint">Each dot is one split of the months into two halves: the winner's Sharpe ratio on the half it was picked on (across) and on the other half (up). Dots well below the diagonal mean the winning setting does worse on months it was not picked on.</p>
+        <div class="fp__body"><div class="floor-chart lab-chart" id="lab-chart" role="img" aria-label="Scatter of the in-sample winner's Sharpe ratio on the picking half against its Sharpe ratio on the other half, one dot per split"></div></div>
+      </section>
+
+      <section class="fp" data-panel="forecast" aria-labelledby="lab-fc-h">
+        <header class="fp__head"><h2 id="lab-fc-h" class="fp__title">Forecast skill: TimesFM 2.5</h2><span class="fp__meta" id="lab-fc-meta"></span></header>
+        <p class="fp__hint">Google Research's time-series foundation model (Das, Kong, Sen &amp; Zhou 2024) forecasting next month's market excess return, walk-forward, against two simple baselines. It is tested here; it is never used as a price prediction anywhere else on the floor.</p>
+        <div class="fp__body" id="lab-fc-body"><p class="fp__empty">Loading…</p></div>
+      </section>
+    </div>
+  </main>
+
+  <section class="floor-about wrap" id="about" aria-labelledby="about-h">
+    <h2 id="about-h">How the lab keeps score</h2>
+    <div class="prose">
+      <p>The lab runs every setting you ask for through the same engine as the <a href="index.html">Showdown</a>, on identical months and costs: all settings share one evaluation window, set by the setting that needs the longest history. It then names the setting with the highest full-period Sharpe ratio, which is what a researcher would report, and shows that number only together with two checks.</p>
+      <p><b>Probability of backtest overfitting</b> (Bailey, Borwein, López de Prado &amp; Zhu 2017): the months are cut into up to 16 equal blocks of at least 6 months; for every way of picking half the blocks, the best setting on that half is ranked on the other half. The probability is the share of splits where it lands in the bottom half. The <a href="overfitting.html">Overfitting</a> page explains it step by step.</p>
+      <p><b>Deflated Sharpe ratio</b> (Bailey &amp; López de Prado 2014): the confidence that the best Sharpe ratio beats the best you would expect from the same number of settings with no skill at all. The count is every distinct setting you have tried on this data and date range since opening the page, not only the current grid, because each extra try raises the luck bar. Rerunning a setting does not add to the count. Reloading the page resets it; the lab cannot know what you tried elsewhere.</p>
+      <p>The best setting <b>survives</b> only if the deflated Sharpe ratio is above 0.95 <b>and</b> the probability of overfitting is below 50%, the same frozen bars as the TimesFM timing test. You can switch either check off; the verdict then says the result is unchecked, never that it passed.</p>
+      <p>The same computations run in an independent Python reference, and the test suite checks that both agree to within one part in a billion on a synthetic dataset. The Forecast skill card shows only what you have computed on your own computer with the desktop app; see <code>docs/TIMESFM_SPEC.md</code> for the test protocol and <code>docs/adr/0004-timesfm-sidecar.md</code> for how the model is run.</p>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>Trading Floor Strategy Showdown: open-source and educational. Hypothetical backtests; not investment advice.</span>
+      <a href="sources.html">Sources</a>
+      <a href="disclaimer.html">Disclaimer and data attribution</a>
+    </div>
+  </footer>
+</body>
+</html>

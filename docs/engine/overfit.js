@@ -102,7 +102,7 @@ export function sweep(ds, id, paramSets, options) {
   const specs = paramSets.map(p => ({ id, params: validateParams(strat, p) }));
   const res = compare(ds, specs, { costs: options.costs, start: options.start, end: options.end });
   return {
-    window: res.window, conditions: res.conditions,
+    window: res.window, conditions: res.conditions, fingerprint: res.dataset.fingerprint,
     labels: paramSets.map(p => Object.entries(p).map(([k, v]) => `${k}=${v}`).join(', ')),
     params: specs.map(s => s.params),
     columns: res.runs.map(r => r.excessNet),
