@@ -1,7 +1,7 @@
 # Top-level Python dev dependencies. requirements-dev.txt is the hash-locked version of this file.
 numpy==2.5.5
 scipy==1.18.1
-pandas==3.1.1
+pandas==3.1.2
 statsmodels==0.15.0
 pytest==9.2.0
 linearmodels==7.1
