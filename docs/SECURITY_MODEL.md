@@ -102,6 +102,24 @@ private `app://showdown/` scheme handled in the main process.
   in code, and an exact-host allowlist. Until that ADR is accepted, §2.3b ("no preload script and no IPC channel")
   remains true and is checked by the desktop launch test.
 
+### 2.3d Backtest lab and the TimesFM sidecar (`docs/lab.html`, `desktop/electron/timesfm.mjs`, [ADR 0004](adr/0004-timesfm-sidecar.md))
+
+- **The lab page** computes everything in the tab from the engine; it reads only the user's local dataset and the
+  saved TimesFM summary over the read-only `app://showdown/data/local/` route, validates the summary
+  (`docs/engine/forecast-skill.js`) and writes values with `textContent`. It has no channel to the main process.
+- **Weights download (desktop, on request):** main process only, separate in-memory session, `webRequest` cancels any
+  URL that is not `https` on an exact host in `WEIGHTS_HOSTS` (`desktop/electron/sidecar.mjs`), 1.1 GB cap, kept only
+  if the streamed SHA-256 equals the pinned value; checked again in Python before loading.
+- **Child process:** the user's own Python interpreter, chosen in a file dialog and checked (`-I`, fixed script); run
+  with `-I`, `shell: false`, fixed arguments built from app-controlled absolute paths, no stdin, and an environment
+  rebuilt from an allowlist (no inherited keys or tokens), Hugging Face libraries offline and every proxy pointed at a
+  closed local port. Its output is size-capped and validated before it is saved.
+- **Limit, stated plainly:** the user's Python environment is code the user installed and the app runs it with the
+  user's rights; the offline settings prevent accidental downloads and telemetry, not a malicious package. The Python
+  files run from `app.asar.unpacked`, outside asar integrity validation.
+- **Licences:** only TimesFM 2.5 (Apache-2.0) is downloaded or recorded; TimesFM 3.0 identifiers are refused in Python
+  and the saved-record validator accepts only the pinned 2.5 checkpoint.
+
 ### 2.4 Supply chain ([OWASP Top 10:2025 A03 Software Supply Chain Failures](https://owasp.org/Top10/2025/A03_2025-Software_Supply_Chain_Failures/))
 
 | Control | Where |

@@ -21,6 +21,15 @@ Release notes for every version. Versions up to v0.3.0 were published as "Strate
   `docs/vendor/`; CI now runs `node scripts/vendor.mjs --check`, which fails when a vendored file differs from the
   installed package.
 
+- New **Backtest lab** (`lab.html`, also in the desktop app, Lab menu): try up to 120 settings of any published
+  strategy (one or two parameters) and see the best one only next to the **probability of backtest overfitting** and
+  the **deflated Sharpe ratio**, both on by default. The deflated Sharpe ratio counts every distinct setting tried on
+  the same data and dates in the session, not just the current grid. Frozen verdict: survives only with DSR > 0.95 and
+  PBO < 0.5. Matches the Python reference to 1e-9 (`tests/js/lab.test.mjs`). Spec: `docs/LAB_SPEC.md`.
+- **TimesFM sidecar** (desktop only, ADR 0004): the Lab menu downloads the TimesFM 2.5 weights (Apache-2.0, pinned
+  commit and SHA-256), runs the G3 walk-forward evaluation offline in your own Python, and shows the record on the
+  lab's Forecast skill card. TimesFM 3.0 is refused. The first real run has not been made yet.
+
 ## v0.3.0 (2026-10-05)
 How markets move, market timing, algorithm atlas, terminal and open-source survey pages.
 

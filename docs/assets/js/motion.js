@@ -112,7 +112,7 @@ function floorOpen(a) {
       duration: 620, ease: 'out(4)', delay: a.stagger(55, { grid: gridShape(panels), from: 'center' }),
     });
   }
-  document.querySelectorAll('.floor-badge').forEach((b, i) => decode(b, 260 + i * 140));
+  document.querySelectorAll('.floor-badge:not([data-live])').forEach((b, i) => decode(b, 260 + i * 140)); // data-live: text set by the page later
 }
 
 function gridShape(els) {

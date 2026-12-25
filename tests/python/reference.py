@@ -785,3 +785,54 @@ def publication_split(dates: list[str], y, published_year: int, sample_end: str 
         reg.update(terms=terms, beta=[float(v) for v in r["beta"]], t=[float(v) for v in r["t"]], lags=int(r["lags"]),
                    relativeChange=(b / a) if a > 0 else None)
     return {"postPublicationStart": pub, "windows": windows, "regression": reg}
+
+
+# ---------------------------------------------------------------------------
+# Backtest lab (docs/LAB_SPEC.md). Written from the spec, independently of docs/engine/lab.js.
+# ---------------------------------------------------------------------------
+LAB_MIN_BLOCK = 6
+LAB_DSR_BAR = 0.95
+LAB_PBO_BAR = 0.5
+
+
+def lab_choose_s(T: int, preferred: int = 16) -> int | None:
+    """Largest even S <= min(preferred, 20) with floor(T / S) >= 6 months per block."""
+    top = min(preferred, 20)
+    for S in range(top - top % 2, 1, -2):
+        if T // S >= LAB_MIN_BLOCK:
+            return S
+    return None
+
+
+def lab_run(ds: dict, sid: str, param_sets: list[dict], costs: dict, S: int = 16, trials: list[float] | None = None) -> dict:
+    """One lab experiment: grid → identical-conditions runs → best by full-period Sharpe (first on ties) → CSCV on
+    the grid and DSR of the best, deflated by `trials` (every configuration tried) or, if absent, by the grid."""
+    specs = [(sid, p) for p in param_sets]
+    res = compare(ds, specs, costs)
+    runs = res["runs"]
+    sr = [r["metrics"]["sharpePerPeriod"] for r in runs]
+    best = int(np.argmax(sr))  # numpy returns the first maximum
+    M = np.column_stack([np.asarray(r["excessNet"], float) for r in runs])
+    T, N = M.shape
+    out = {"T": int(T), "N": int(N), "best": best, "sharpe": sr, "window": res["window"]}
+    if N < 2:
+        out["pbo"] = {"status": "single"}
+    else:
+        s = lab_choose_s(T, S)
+        if s is None:
+            out["pbo"] = {"status": "too-short"}
+        else:
+            c = cscv(M, s)
+            out["pbo"] = {"status": "ok", "S": s, **c}
+    tr = list(trials) if trials is not None else sr
+    if len(tr) < 2:
+        out["dsr"] = {"status": "single"}
+    else:
+        m = runs[best]["metrics"]
+        d = deflated_sharpe(tr, m["sharpePerPeriod"], m["T"], m["skew"], m["kurtosis"])
+        out["dsr"] = {"status": "ok", **d}
+    if out["pbo"]["status"] == "ok" and out["dsr"]["status"] == "ok":
+        out["verdict"] = "pass" if out["pbo"]["pbo"] < LAB_PBO_BAR and out["dsr"]["dsr"] > LAB_DSR_BAR else "fail"
+    else:
+        out["verdict"] = "insufficient"
+    return out

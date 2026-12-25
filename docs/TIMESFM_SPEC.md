@@ -111,3 +111,19 @@ zero, else 0 (cash), applied with a port of `applyPositions` that a test checks 
 one-way cost 10 bp (the engine's "realistic" preset). The deflated Sharpe ratio (N = 12) and CSCV (S = 16, reduced only if
 the window is too short) reuse `tests/python/reference.py`, the same definitions as the Overfitting page. The result
 reports how many of the 12 variants are distinct, because identical variants tie in CSCV and push PBO towards 1.
+
+## G7 notes (2026-12-25): the sidecar
+
+**Pinned checkpoint, read on Hugging Face 2026-12-25:** `google/timesfm-2.5-200m-pytorch` at commit
+`1d952420fba87f3c6dee4f240de0f1a0fbc790e3` (2025-10-02; the "1d95242" seen at G0). `model.safetensors` (about 925 MB)
+last changed in `d418f3e8` ("Refreshed model with speed optimizations.", 2025-10-01) and has SHA-256
+`2f776efe6245e42b24bc4153ffdf61810140210e4bd3b01fb21f7aa779ab6ce8`. Both are in `timesfm_eval/model.py` and
+`desktop/electron/sidecar.mjs`, and a test keeps them equal. The model repository's history also has a commit
+"Provide the details on GiftEvalPretrained used" (816f64f, 2025-10-01): read it before deciding §4's Window B label.
+
+**How it runs:** the desktop app downloads and verifies the weights, and runs `scripts/run_timesfm.py --weights <dir>`
+in the user's own Python, offline (ADR 0004). `--weights` makes the harness hash-check the local file before importing
+torch and load it from disk. The runner now writes strict JSON (NaN and infinity become `null`).
+
+**Still open:** the first real run (time on a CPU, and the §7 reproducibility tolerances), the volatility test, the
+break-even input for the direction test, the GiftEvalPretrain check, and the prospective log.

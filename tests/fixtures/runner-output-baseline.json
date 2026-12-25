@@ -1,0 +1,249 @@
+{
+ "input": {
+  "file": "crosscheck-dataset.json",
+  "sha256": "0fa8a1d4e22c06b5e10366f4ef334333c280fd69ee70f231e1168413d3bd4cae",
+  "synthetic": true,
+  "months": 300,
+  "first": "1990-01",
+  "last": "2014-12"
+ },
+ "model": "historical-mean",
+ "context": 512,
+ "burnIn": 120,
+ "versions": {
+  "python": "3.13.18",
+  "numpy": "2.5.5"
+ },
+ "windows": {
+  "A": {
+   "window": "A",
+   "label": "after the TimesFM 2.5 release (2025-09-15): clean by construction",
+   "n": 0,
+   "tests": {},
+   "note": "fewer than 3 months: nothing can be tested",
+   "powerNote": "no months in this window"
+  },
+  "B": {
+   "window": "B",
+   "label": "after the stated data cutoffs; GiftEvalPretrain composition not verified",
+   "n": 0,
+   "tests": {},
+   "note": "fewer than 3 months: nothing can be tested",
+   "powerNote": "no months in this window"
+  },
+  "C": {
+   "window": "C",
+   "label": "full history: possible pretraining overlap, never a headline",
+   "n": 180,
+   "tests": {
+    "returns": {
+     "pass": false,
+     "rule": "DM (squared loss) rejects equal loss vs both baselines at 5% in favour of the model, in Window B, and MASE < 1",
+     "applies": false
+    },
+    "direction": {
+     "pass": null,
+     "rule": "Wilson lower bound > break-even accuracy",
+     "note": "break-even not computed"
+    },
+    "calibration": {
+     "pass": true,
+     "rule": "80% band coverage interval contains 0.80 and mean pinball loss <= the empirical-quantile baseline"
+    },
+    "volatility": {
+     "pass": null,
+     "note": "not run in this harness yet (needs daily data and a GARCH(1,1) baseline)"
+    },
+    "timing": {
+     "pass": null,
+     "note": "run by timing.evaluate_timing over the 12-variant grid (needs one path per context length)"
+    }
+   },
+   "mase": 0.7839273592799321,
+   "dm": {
+    "random walk": {
+     "squared": {
+      "stat": -0.9099798803805348,
+      "p": 0.36405680973910826,
+      "meanDiff": -2.9698409521261397e-05,
+      "lags": 4,
+      "T": 180
+     },
+     "absolute": {
+      "stat": -1.6165953085225797,
+      "p": 0.10772666727750006,
+      "meanDiff": -0.0005620853821781418,
+      "lags": 4,
+      "T": 180
+     }
+    },
+    "historical mean": {
+     "squared": {
+      "stat": null,
+      "p": null,
+      "meanDiff": 0.0,
+      "lags": 4,
+      "T": 180
+     },
+     "absolute": {
+      "stat": null,
+      "p": null,
+      "meanDiff": 0.0,
+      "lags": 4,
+      "T": 180
+     }
+    }
+   },
+   "direction": {
+    "hits": 107,
+    "n": 180,
+    "accuracy": 0.5944444444444444,
+    "wilson95": [
+     0.521468259978129,
+     0.6634737015255664
+    ]
+   },
+   "calibration": {
+    "coverage80": {
+     "inside": 140,
+     "n": 180,
+     "coverage": 0.7777777777777778,
+     "exact95": [
+      0.7099287952563846,
+      0.8362436979311393
+     ]
+    },
+    "pinball": 0.012323790823492286,
+    "pinballEmpirical": 0.012323790823492286
+   },
+   "powerNote": "180 months: a Wilson 95% interval at 50% accuracy spans 43% to 57%, so only a very large edge could be detected."
+  }
+ },
+ "timing": {
+  "costBps": 10.0,
+  "primary": "C=512, mean>0",
+  "variants": {
+   "C=128, mean>0": {
+    "sharpePerMonth": 0.17814489471691652,
+    "sharpeAnnual": 0.6171120175174157,
+    "meanExcessAnnual": 0.09808826666666667,
+    "months": 180,
+    "switches": 1,
+    "timeInMarket": 1.0
+   },
+   "C=128, q50>0": {
+    "sharpePerMonth": 0.17814489471691652,
+    "sharpeAnnual": 0.6171120175174157,
+    "meanExcessAnnual": 0.09808826666666667,
+    "months": 180,
+    "switches": 1,
+    "timeInMarket": 1.0
+   },
+   "C=128, q30>0": {
+    "sharpePerMonth": 0.0,
+    "sharpeAnnual": 0.0,
+    "meanExcessAnnual": 0.0,
+    "months": 180,
+    "switches": 0,
+    "timeInMarket": 0.0
+   },
+   "C=256, mean>0": {
+    "sharpePerMonth": 0.17814489471691652,
+    "sharpeAnnual": 0.6171120175174157,
+    "meanExcessAnnual": 0.09808826666666667,
+    "months": 180,
+    "switches": 1,
+    "timeInMarket": 1.0
+   },
+   "C=256, q50>0": {
+    "sharpePerMonth": 0.17814489471691652,
+    "sharpeAnnual": 0.6171120175174157,
+    "meanExcessAnnual": 0.09808826666666667,
+    "months": 180,
+    "switches": 1,
+    "timeInMarket": 1.0
+   },
+   "C=256, q30>0": {
+    "sharpePerMonth": 0.0,
+    "sharpeAnnual": 0.0,
+    "meanExcessAnnual": 0.0,
+    "months": 180,
+    "switches": 0,
+    "timeInMarket": 0.0
+   },
+   "C=512, mean>0": {
+    "sharpePerMonth": 0.17814489471691652,
+    "sharpeAnnual": 0.6171120175174157,
+    "meanExcessAnnual": 0.09808826666666667,
+    "months": 180,
+    "switches": 1,
+    "timeInMarket": 1.0
+   },
+   "C=512, q50>0": {
+    "sharpePerMonth": 0.17814489471691652,
+    "sharpeAnnual": 0.6171120175174157,
+    "meanExcessAnnual": 0.09808826666666667,
+    "months": 180,
+    "switches": 1,
+    "timeInMarket": 1.0
+   },
+   "C=512, q30>0": {
+    "sharpePerMonth": 0.0,
+    "sharpeAnnual": 0.0,
+    "meanExcessAnnual": 0.0,
+    "months": 180,
+    "switches": 0,
+    "timeInMarket": 0.0
+   },
+   "C=1024, mean>0": {
+    "sharpePerMonth": 0.17814489471691652,
+    "sharpeAnnual": 0.6171120175174157,
+    "meanExcessAnnual": 0.09808826666666667,
+    "months": 180,
+    "switches": 1,
+    "timeInMarket": 1.0
+   },
+   "C=1024, q50>0": {
+    "sharpePerMonth": 0.17814489471691652,
+    "sharpeAnnual": 0.6171120175174157,
+    "meanExcessAnnual": 0.09808826666666667,
+    "months": 180,
+    "switches": 1,
+    "timeInMarket": 1.0
+   },
+   "C=1024, q30>0": {
+    "sharpePerMonth": 0.0,
+    "sharpeAnnual": 0.0,
+    "meanExcessAnnual": 0.0,
+    "months": 180,
+    "switches": 0,
+    "timeInMarket": 0.0
+   }
+  },
+  "buyHold": {
+   "sharpePerMonth": 0.17826277401645196,
+   "sharpeAnnual": 0.6175203633893278,
+   "meanExcessAnnual": 0.09815493333333333,
+   "months": 180
+  },
+  "deflatedSharpe": {
+   "sr0": 0.1460247402400646,
+   "dsr": 0.6656196474878746,
+   "N": 12,
+   "V": 0.007693479639685158
+  },
+  "pbo": {
+   "pbo": 0.02470862470862471,
+   "probLoss": 0.012354312354312355,
+   "combinations": 12870,
+   "slope": -0.884290379695649,
+   "r2": 0.7866753425015344
+  },
+  "S": 16,
+  "distinctVariants": 2,
+  "test": {
+   "pass": false,
+   "rule": "deflated Sharpe probability > 0.95 (N = 12) and PBO < 0.5, after costs"
+  }
+ }
+}

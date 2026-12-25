@@ -250,11 +250,48 @@ def decay_expected(ds: dict) -> dict:
     return {"note": "Expected values from the independent Python reference (tests/python/reference.py).", "cases": out}
 
 
+# Backtest-lab cross-check (docs/LAB_SPEC.md): grid → CSCV with the lab's choice of S → DSR of the best.
+LAB_CASES = [
+    {"name": "faber-L2-24", "id": "faber-sma", "params": [{"L": L} for L in range(2, 25)], "costs": "realistic", "S": 16},
+    {"name": "xsmom-JxK", "id": "xs-momentum", "params": [{"J": J, "K": K} for J in (3, 6, 9, 12) for K in (1, 3, 6)],
+     "costs": "naive", "S": 16},
+    {"name": "faber-session-trials", "id": "faber-sma", "params": [{"L": L} for L in (6, 8, 10, 12)], "costs": "realistic",
+     "S": 20, "trials": [0.05, 0.12, -0.03, 0.2, 0.08, 0.15, 0.01, 0.11, 0.02]},
+    {"name": "inverse-vol-single", "id": "inverse-vol", "params": [{}], "costs": "realistic", "S": 16},
+]
+
+
+def write_lab():
+    ds = json.loads((FIXTURES / "crosscheck-dataset.json").read_text())
+    cases = []
+    for c in LAB_CASES:
+        out = R.lab_run(ds, c["id"], [to_spec_params(c["id"], pp) for pp in c["params"]], R.COST_PRESETS[c["costs"]],
+                        S=c["S"], trials=c.get("trials"))
+        p = out["pbo"]
+        pbo = {"status": p["status"]} if p["status"] != "ok" else {
+            "status": "ok", "S": p["S"], "pbo": jnum(p["pbo"]), "probLoss": jnum(p["probLoss"]), "combinations": p["combinations"],
+            "lambdas": jlist(p["lambdas"]), "slope": jnum(p["slope"]), "intercept": jnum(p["intercept"]), "r2": jnum(p["r2"])}
+        d = out["dsr"]
+        dsr = {"status": d["status"]} if d["status"] != "ok" else {"status": "ok", "dsr": jnum(d["dsr"]), "sr0": jnum(d["sr0"]),
+                                                                     "N": d["N"], "V": jnum(d["V"])}
+        cases.append({"config": c, "T": out["T"], "N": out["N"], "best": out["best"], "sharpe": jlist(out["sharpe"]),
+                      "pbo": pbo, "dsr": dsr, "verdict": out["verdict"]})
+    p = FIXTURES / "expected-lab.json"
+    p.write_text(json.dumps({"note": "Backtest lab (docs/LAB_SPEC.md) by the Python reference on crosscheck-dataset.json. "
+                                     "Regenerate with: python3 tests/python/make_expected.py --lab",
+                             "cases": cases}, allow_nan=False) + "\n")
+    print("wrote", p)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset")
     ap.add_argument("--config")
+    ap.add_argument("--lab", action="store_true", help="write only expected-lab.json")
     a = ap.parse_args()
+    if a.lab:
+        write_lab()
+        return
     if a.dataset:
         ds = json.loads(Path(a.dataset).read_text())
         json.dump(run_config(ds, CONFIGS[a.config]), sys.stdout, allow_nan=False)
@@ -293,6 +330,7 @@ def main():
     p = FIXTURES / "mathx-expected.json"
     p.write_text(json.dumps(mathx_expected(), allow_nan=False, indent=1) + "\n")
     print("wrote", p)
+    write_lab()
 
 
 if __name__ == "__main__":

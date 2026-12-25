@@ -44,7 +44,10 @@
       "desktop/electron/**",
       "docs/**",
       "!docs/data/local/**",
-      "!**/.*"
+      "!**/.*",
+      "scripts/run_timesfm.py",
+      "timesfm_eval/**/*.py",
+      "tests/python/reference.py"
     ],
     "asar": true,
     "electronFuses": {
@@ -89,7 +92,12 @@
     },
     "portable": {
       "artifactName": "trading-floor-strategy-showdown-${version}-win-${arch}-portable.${ext}"
-    }
+    },
+    "asarUnpack": [
+      "scripts/run_timesfm.py",
+      "timesfm_eval/**/*.py",
+      "tests/python/reference.py"
+    ]
   },
   "desktopName": "trading-floor-strategy-showdown.desktop"
 }
