@@ -23,6 +23,10 @@ Release notes for every version. Versions up to v0.3.0 were published as "Strate
   own FRED API key (kept with the asynchronous `safeStorage` API), held in memory only because FRED's terms bar storing
   its data; copyrighted series need your confirmation of personal use. No preload script or IPC (ADR 0002). Numbers
   cross-checked against an independent Python reference to 1e-9.
+- New **SEC filings** page (`filings.html`): one company's recent filings, newest first, filterable by kind of form,
+  with counts for the last 365 days and links to each document on sec.gov. Synthetic company on the website. In the
+  desktop app, **Data → Filings: look up a company** asks SEC EDGAR with your own contact email in the User-Agent, at
+  most 10 requests per second, and holds the result in memory only. No preload script or IPC (ADR 0003).
 - The site now really serves KaTeX 0.19.1. The October Dependabot bump changed package.json but left KaTeX 0.18.10 in
   `docs/vendor/`; CI now runs `node scripts/vendor.mjs --check`, which fails when a vendored file differs from the
   installed package.

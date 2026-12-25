@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="fe-nonce" content="__NONCE__">
+  <title>Look up SEC filings · Trading Floor Strategy Showdown</title>
+  <link rel="stylesheet" href="filings-entry.css">
+  <script type="module" src="filings-entry.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Look up SEC filings</h1>
+    <p>The app asks SEC EDGAR for one company's recent filings. The SEC asks every program that downloads from EDGAR to say who is asking, with a contact email, in each request (its User-Agent header).</p>
+    <form id="f" autocomplete="off">
+      <label for="email">Your contact email (sent to the SEC only)</label>
+      <input id="email" name="email" type="email" spellcheck="false" autocapitalize="off" maxlength="254" required value="__EMAIL__">
+      <label class="check"><input id="remember" name="remember" type="checkbox"> Remember this email on this computer</label>
+      <label for="query">Ticker or CIK number</label>
+      <input id="query" name="query" type="text" spellcheck="false" autocapitalize="characters" maxlength="16" required placeholder="MSFT, BRK-B or 789019">
+      <button type="submit">Look up filings</button>
+    </form>
+    <output id="msg" aria-live="polite"></output>
+    <p class="small">Requests go only to data.sec.gov and www.sec.gov, at most 10 per second as the SEC asks. The filing list is kept in memory and discarded when you quit. A remembered email is saved in this app's data folder; <strong>Data → Filings: forget contact email</strong> removes it.</p>
+    <p class="small">Filing data from SEC EDGAR (U.S. Securities and Exchange Commission). This app is not affiliated with or endorsed by the SEC.</p>
+  </main>
+</body>
+</html>

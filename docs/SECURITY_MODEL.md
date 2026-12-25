@@ -89,6 +89,14 @@ private `app://showdown/` scheme handled in the main process.
   memory for the session instead. It is appended to FRED URLs only at request time, scrubbed from error messages,
   never logged, never sent to another host and never returned to a page. **Data → Macro board: remove FRED API key**
   deletes it and clears the data in memory.
+- **SEC filings lookups** ([ADR 0003](adr/0003-filings-without-a-bridge.md)): **Data → Filings: look up a company**
+  opens a separate modal window (own in-memory session, reaches only `app://edgarentry/`: three bundled files and one
+  `POST /lookup` with a per-window nonce, 1 KB cap). The main process then requests, in a separate in-memory session,
+  only `https://www.sec.gov/files/company_tickers.json` and `https://data.sec.gov/submissions/CIK##########.json`
+  (`isEdgarUrl` in `desktop/electron/edgar.mjs`), with a User-Agent carrying the contact email the user entered, at
+  most 10 requests in any second (one app-wide limiter), 20 s timeout, 20 MB cap, no automatic retry. The result is
+  **held in memory only** and served at `app://showdown/data/session/filings.json`. The email is written to
+  `<userData>/edgar-contact.json` (0600) only if the user asks to remember it, never logged, never sent elsewhere.
 - **Shiller data:** one exact URL (a pinned commit of `datasets/s-and-p-500` on raw.githubusercontent.com) may be
   fetched, by the page on request or by **Data → Download Shiller S&P Composite data…**; every remote copy must match
   the pinned SHA-256 before it is parsed. The CSP `connect-src` names that exact URL, so no other GitHub path is
@@ -114,6 +122,11 @@ private `app://showdown/` scheme handled in the main process.
   `XMLHttpRequest`, `WebSocket`, `innerHTML`, `eval` or browser storage, or if the page loses the FRED notice, the Terms
   of Use link, the disclaimer or the SYNTHETIC label. The desktop launch test checks the page cannot reach
   `app://keyentry/` and has no bridge.
+- **Filings page, in force:** synthetic company on the website; in the desktop app it reads one same-origin path the
+  main process serves from memory (§2.3b). `tests/js/filings.test.mjs` fails if a filings module calls `fetch` (the
+  page may fetch only that path), uses `XMLHttpRequest`, `WebSocket`, `innerHTML`, `eval` or browser storage, or if the
+  page loses the EDGAR notice, the disclaimer or the SYNTHETIC label. The desktop launch test checks the page cannot
+  reach `app://edgarentry/` or EDGAR itself.
 - **Planned, not built:** real delayed data and broker **paper** orders need a preload bridge. Its shape is fixed in
   [ADR 0001](adr/0001-preload-bridge.md): five named functions through `contextBridge`, arguments validated in the preload
   and again in the main process, IPC sender checked against `app://showdown/`, keys entered in a main-process dialog and

@@ -1,0 +1,25 @@
+{
+  "cik": "9999999998",
+  "entityType": "operating",
+  "sic": "0000",
+  "sicDescription": "Fixture example",
+  "name": "Fixture Example Inc.",
+  "tickers": ["FXEX", "FXEX-P"],
+  "exchanges": ["SIM", null],
+  "fiscalYearEnd": "0630",
+  "filings": {
+    "recent": {
+      "accessionNumber": ["9999999998-26-000007", "9999999998-26-000006", "9999999998-26-000005", "9999999998-25-000004", "9999999998-25-000003", "9999999998-25-000002", "9999999998-24-000001"],
+      "filingDate": ["2026-12-01", "2026-11-04", "2026-08-20", "2026-01-10", "2025-12-23", "2025-12-22", "2024-08-30"],
+      "reportDate": ["2026-12-01", "2026-09-30", "2026-06-30", "", "2025-12-22", "2025-09-30", "2024-06-30"],
+      "acceptanceDateTime": ["2026-12-01T16:05:00.000Z", "2026-11-04T16:05:00.000Z", "2026-08-20T16:05:00.000Z", "2026-01-10T16:05:00.000Z", "2025-12-23T16:05:00.000Z", "2025-12-22T16:05:00.000Z", "2024-08-30T16:05:00.000Z"],
+      "form": ["4", "10-Q", "10-K", "SC 13G/A", "8-K", "10-Q/A", "10-K"],
+      "primaryDocument": ["xslF345X05/wk-form4.xml", "quarterly-report.htm", "annual-report.htm", "schedule-13g.txt", "current-report.htm", "../../etc/passwd", "older-annual-report.htm"],
+      "primaryDocDescription": ["FORM 4", "10-Q", "10-K", "", "8-K", "10-Q/A", "10-K"]
+    },
+    "files": [
+      { "name": "CIK9999999998-submissions-001.json", "filingCount": 1500, "filingFrom": "1994-01-01", "filingTo": "2024-08-01" },
+      { "name": "CIK9999999998-submissions-002.json", "filingCount": 37, "filingFrom": "1993-01-01", "filingTo": "1993-12-31" }
+    ]
+  }
+}
