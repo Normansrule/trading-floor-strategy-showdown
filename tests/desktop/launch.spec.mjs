@@ -90,6 +90,44 @@ try {
   assert.equal(await keyWin.inputValue('#key'), '', 'the field is cleared');
   const leaked = await win.evaluate(k => document.documentElement.outerHTML.includes(k), fakeKey);
   assert.equal(leaked, false);
+
+  // The SEC filings page: synthetic until the user looks a company up; the lookup window's origin is unreachable.
+  const filingsErrors = [];
+  win.on('pageerror', e => filingsErrors.push(String(e)));
+  await win.goto('app://showdown/filings.html');
+  await win.waitForFunction(() => document.querySelectorAll('#list-body tr').length > 0, null, { timeout: 30000 });
+  const filings = await win.evaluate(async () => ({
+    badge: document.querySelector('#mode-badge').textContent,
+    session: (await fetch('data/session/filings.json')).status,
+    entryOrigin: await fetch('app://edgarentry/index.html').then(r => r.status, () => 'blocked'),
+    sec: await fetch('https://data.sec.gov/submissions/CIK0000320193.json').then(() => 'reached', () => 'blocked'),
+    links: document.querySelectorAll('#list-body a').length,
+  }));
+  assert.equal(filings.badge, 'SYNTHETIC');
+  assert.equal(filings.session, 404, 'no filings in memory yet');
+  assert.equal(filings.entryOrigin, 'blocked', 'the main window cannot reach the lookup window\'s origin');
+  assert.equal(filings.sec, 'blocked', 'the page cannot reach EDGAR itself');
+  assert.equal(filings.links, 0, 'no sec.gov links for the invented company');
+  assert.deepEqual(filingsErrors, []);
+
+  // The lookup window: separate session, no Node.js, no network; refuses a missing email before any request.
+  await app.evaluate(({ Menu }) => {
+    const data = Menu.getApplicationMenu().items.find(i => i.label === 'Data');
+    data.submenu.items.find(i => i.label.startsWith('Filings: look up a company')).click();
+  });
+  const entryWin = await app.waitForEvent('window', { timeout: 15000 });
+  await entryWin.waitForLoadState('load');
+  assert.equal(entryWin.url(), 'app://edgarentry/index.html');
+  assert.ok(await entryWin.evaluate(() => typeof require === 'undefined' && typeof process === 'undefined'), 'no Node.js in the lookup window');
+  assert.equal(await entryWin.evaluate(() => fetch('https://data.sec.gov/').then(() => 'reached', () => 'blocked')), 'blocked');
+  const refused = await entryWin.evaluate(async () => {
+    const nonce = document.querySelector('meta[name="fe-nonce"]').content;
+    const r = await fetch('lookup', { method: 'POST', body: new URLSearchParams({ nonce, email: 'not-an-email', query: 'MSFT' }) });
+    return { status: r.status, body: await r.json() };
+  });
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.error, /contact email/);
+  await entryWin.close();
   console.log('desktop launch OK:', status.trim());
 } finally {
   await app.close();

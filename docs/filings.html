@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en" class="floor-root">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://raw.githubusercontent.com/datasets/s-and-p-500/07b81e6af68239acd65b901a11844d6d95db6ead/data/data.csv; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>SEC filings · Trading Floor Strategy Showdown</title>
+  <meta name="description" content="One company's recent SEC filings: annual, quarterly and current reports, insider and ownership forms, with links to each document on sec.gov. Synthetic example on the website; real lookups from SEC EDGAR in the desktop app.">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script src="assets/js/theme-init.js"></script>
+    <script type="module" src="assets/js/filings.js"></script>
+</head>
+<body class="floor-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="index.html"><img src="assets/img/favicon.svg" alt="" width="26" height="26">Trading Floor Strategy Showdown</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html">Showdown</a></li>
+          <li><a href="strategies.html">Strategies</a></li>
+          <li><a href="markets.html">How markets move</a></li>
+          <li><a href="timing.html">Market timing</a></li>
+          <li><a href="overfitting.html">Overfitting</a></li>
+          <li><a href="market-making.html">Market making</a></li>
+          <li><a href="atlas.html">Algorithm atlas</a></li>
+          <li><a href="floor.html">Trading floor</a></li>
+          <li><a href="macro.html">Macro board</a></li>
+          <li><a href="filings.html" aria-current="page">SEC filings</a></li>
+          <li><a href="terminal.html">Terminal</a></li>
+          <li><a href="metrics.html">Metrics</a></li>
+          <li><a href="open-source.html">Open source</a></li>
+          <li><a href="sources.html">Sources</a></li>
+          <li><a href="disclaimer.html">Disclaimer</a></li>
+        </ul>
+      </nav>
+      <button type="button" class="theme-toggle" id="theme-toggle">Dark theme</button>
+    </div>
+  </header>
+  <div class="notice" role="note">
+    <div class="notice__inner" id="notice">SEC filings · SYNTHETIC example on the website · real lookups only in the desktop app, kept in memory · not investment advice. <a href="disclaimer.html">Read the disclaimer</a></div>
+  </div>
+
+  <main id="main" class="floor macro filings">
+    <h1 class="visually-hidden">SEC filings</h1>
+
+    <div class="floor-bar macro-bar">
+      <div class="macro-bar__src">
+        <span class="floor-badge floor-badge--sim" id="mode-badge" title="An invented company; no filing here is real">SYNTHETIC</span>
+        <span class="floor-stat"><span class="floor-stat__k">Retrieved</span> <span class="floor-stat__v" id="as-of">—</span></span>
+        <span class="floor-stat"><span class="floor-stat__k">Source</span> <span class="floor-stat__v" id="source">—</span></span>
+      </div>
+      <output class="floor-msg" id="mode-msg" aria-live="polite">Loading…</output>
+    </div>
+
+    <div class="macro-grid">
+      <section class="fp" aria-labelledby="co-h">
+        <header class="fp__head"><h2 id="co-h" class="fp__title">Filer</h2><span class="fp__meta" id="co-meta"></span></header>
+        <div class="fp__body">
+          <dl class="filings-dl">
+            <dt>Name</dt><dd id="co-name">—</dd>
+            <dt>CIK</dt><dd id="co-cik" class="num">—</dd>
+            <dt>Tickers</dt><dd id="co-tickers">—</dd>
+            <dt>Industry (SIC)</dt><dd id="co-sic">—</dd>
+            <dt>Fiscal year ends</dt><dd id="co-fye">—</dd>
+            <dt>Latest annual report</dt><dd id="co-annual">—</dd>
+            <dt>Latest quarterly report</dt><dd id="co-quarterly">—</dd>
+          </dl>
+        </div>
+      </section>
+
+      <section class="fp" aria-labelledby="sum-h">
+        <header class="fp__head"><h2 id="sum-h" class="fp__title">Filings in the last 365 days</h2><span class="fp__meta" id="sum-meta"></span></header>
+        <p class="fp__hint">Counts by kind of form. A count says how often the company filed, nothing about whether the news was good or bad.</p>
+        <div class="fp__body fp__body--flush">
+          <table class="ft filings-sum">
+            <caption class="visually-hidden">Number of filings of each kind in the 365 days up to the retrieval date.</caption>
+            <thead><tr><th scope="col">Kind</th><th scope="col">Forms</th><th scope="col" class="r">Filings</th></tr></thead>
+            <tbody id="sum-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="fp macro-wide" aria-labelledby="list-h">
+        <header class="fp__head"><h2 id="list-h" class="fp__title">Recent filings</h2><span class="fp__meta" id="list-meta"></span></header>
+        <div class="fp__body">
+          <div class="filings-filter" role="group" aria-label="Filter filings">
+            <label for="group">Kind</label>
+            <select id="group"><option value="all">All</option></select>
+            <label for="form">Form</label>
+            <input id="form" type="search" maxlength="16" spellcheck="false" autocomplete="off" placeholder="e.g. 8-K">
+          </div>
+        </div>
+        <div class="fp__body fp__body--flush">
+          <table class="ft filings-table">
+            <caption class="visually-hidden">Recent filings, newest first: filing date, form, period of the report, description and links.</caption>
+            <thead><tr><th scope="col">Filed</th><th scope="col">Form</th><th scope="col">Period</th><th scope="col">Description</th><th scope="col">Accession number</th><th scope="col">Links</th></tr></thead>
+            <tbody id="list-body"></tbody>
+          </table>
+          <p class="fp__empty" id="list-empty" hidden>No filings match the filter.</p>
+          <p class="fp__empty" id="list-older" hidden></p>
+        </div>
+      </section>
+
+      <section class="fp macro-wide" aria-labelledby="src-h">
+        <header class="fp__head"><h2 id="src-h" class="fp__title">Sources and terms</h2></header>
+        <div class="fp__body macro-src">
+          <p id="edgar-notice">Filing data from SEC EDGAR (U.S. Securities and Exchange Commission). This app is not affiliated with or endorsed by the SEC.</p>
+          <p>The desktop app asks EDGAR directly, from your computer, with a contact email you enter, at most 10 requests per second, as the SEC's <a href="https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data">Accessing EDGAR Data</a> page asks. The list is held in memory only. EDGAR shows what a company filed and when; the documents themselves are the company's statements, not the SEC's or this project's.</p>
+          <p>Get real filings: install the desktop app, then use <strong>Data → Filings: look up a company</strong>. How the panel works: <a href="https://github.com/Normansrule/trading-floor-strategy-showdown/blob/main/docs/FILINGS_SPEC.md">FILINGS_SPEC.md</a>.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>Trading Floor Strategy Showdown: open-source and educational. Not investment advice. Not affiliated with the U.S. Securities and Exchange Commission.</span>
+      <a href="sources.html">Sources</a>
+      <a href="disclaimer.html">Disclaimer and data attribution</a>
+    </div>
+  </footer>
+</body>
+</html>

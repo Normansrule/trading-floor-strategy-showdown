@@ -831,3 +831,15 @@ table.oss .lic { font-size: .8125rem; }
 .macro-fail__list { margin: 4px 0; padding-left: 20px; font: 12.5px var(--f-mono); color: var(--f-ink); }
 .macro-src p { margin: 0 0 8px; font: 12.5px/1.5 var(--font-ui); color: var(--f-dim); max-width: 80ch; }
 .macro-src a { color: var(--f-accent); }
+
+/* SEC filings page (filings.html) */
+.filings-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; font: 13px var(--font-ui); }
+.filings-dl dt { color: var(--f-dim); }
+.filings-dl dd { margin: 0; color: var(--f-ink); }
+.filings-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font: 12.5px var(--font-ui); color: var(--f-dim); }
+.filings-filter select, .filings-filter input { font: 13px var(--f-mono); color: var(--f-ink); background: var(--f-panel); border: 1px solid var(--f-rule); border-radius: 3px; padding: 3px 6px; min-height: 28px; }
+.filings-table a { color: var(--f-accent); }
+.filings-table td { white-space: nowrap; }
+.filings-table td:nth-child(4) { white-space: normal; }
+.filings-sum td.dim { white-space: normal; }
+@media (max-width: 640px) { .filings-sum thead th:nth-child(2), .filings-sum td.dim, .filings-sum tr > td:nth-child(2) { display: none; } }

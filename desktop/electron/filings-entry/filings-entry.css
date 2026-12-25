@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; padding: 20px 24px; background: Canvas; color: CanvasText; }
+h1 { font-size: 1.15rem; margin: 0 0 10px; }
+form { display: grid; gap: 6px; margin: 14px 0 8px; }
+label { font-weight: 600; font-size: .9rem; }
+input { font: 14px ui-monospace, monospace; padding: 7px 8px; border: 1px solid GrayText; border-radius: 4px; }
+button { justify-self: start; font: 600 14px system-ui, sans-serif; padding: 6px 14px; border-radius: 4px; border: 1px solid GrayText; cursor: pointer; }
+output { display: block; min-height: 1.5em; font-weight: 600; }
+.small { font-size: .85rem; opacity: .85; }
+.check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+.check input { padding: 0; }
+button:disabled { opacity: .6; cursor: progress; }

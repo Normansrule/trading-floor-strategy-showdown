@@ -13,11 +13,15 @@
 //   • the page's own Content Security Policy is sent as a response header on every app:// response;
 //   • new windows are refused; https links open in the system browser; navigation away from app:// is refused;
 //   • all permission requests (camera, notifications, …) are denied;
-//   • the only outbound requests are the French library downloads and the macro board downloads (FRED and Treasury),
-//     made by the main process, to exact URL/host allowlists, after the user confirms, with a size cap;
+//   • the only outbound requests are the French library downloads, the macro board downloads (FRED and Treasury) and
+//     the filings lookups (SEC EDGAR), made by the main process, to exact URL/host allowlists, after the user asks,
+//     with a size cap;
 //   • macro board data are kept in memory only and served to the page at app://showdown/data/session/macro.json;
 //     the user's FRED key is entered in a separate window with its own session (ADR 0002) and kept with the
 //     asynchronous safeStorage API.
+//   • filings lookups (ADR 0003) are typed into a separate window (contact email + ticker), sent to EDGAR with that
+//     email in the User-Agent, at most 10 requests per second, held in memory only and served at
+//     app://showdown/data/session/filings.json.
 import { app, BrowserWindow, Menu, dialog, protocol, safeStorage, session, shell } from 'electron';
 import { randomBytes } from 'node:crypto';
 import { promises as fsp, createReadStream } from 'node:fs';
@@ -35,6 +39,9 @@ import { downloadMacro, isMacroUrl, isFredKey, scrub, SESSION_DATA_PATH, MAX_RES
 import { createKeyEntryHandler, isKeyEntryRequest, KEY_START_URL, KEY_ORIGIN } from './keyentry.mjs';
 import { FRED_NOTICE } from '../../docs/engine/macro/fred.js';
 import { FRED_SERIES } from '../../docs/engine/macro/catalog.js';
+import { lookupFilings, createRateLimiter, isEdgarUrl, scrubEmail, SESSION_DATA_PATH as FILINGS_DATA_PATH, MAX_RESPONSE_BYTES as EDGAR_MAX_BYTES, TIMEOUT_MS as EDGAR_TIMEOUT_MS } from './edgar.mjs';
+import { createEntryHandler, isEntryRequest, ENTRY_START_URL, ENTRY_ORIGIN } from './filingsentry.mjs';
+import { isContactEmail } from '../../docs/engine/filings/edgar.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DOCS_ROOT = path.resolve(HERE, '..', '..', 'docs');
@@ -53,6 +60,16 @@ let keyWindow = null;
 let keyNonce = null;
 let includeOptionalSeries = false;
 
+// Filings panel state (ADR 0003): the last lookup, in memory only; the contact email, only if the user ticked
+// "remember" (it is the user's own address, not a secret, but it never goes into the repository or a log).
+let filingsSession = null;   // JSON text served at app://showdown/data/session/filings.json
+let edgarEmail = '';
+let entryWindow = null;
+let entryNonce = null;
+const edgarCache = { tickers: null };
+const edgarLimit = createRateLimiter(); // one limiter for the whole app: ≤ 10 EDGAR requests in any second
+const edgarEmailPath = () => path.join(app.getPath('userData'), 'edgar-contact.json');
+
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } },
 ]);
@@ -67,6 +84,10 @@ async function handleAppRequest(request) {
   if (new URL(request.url).pathname === SESSION_DATA_PATH) {
     if (!macroSession) return new Response('Not found', { status: 404, headers });
     return new Response(request.method === 'HEAD' ? null : macroSession, { status: 200, headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8' } });
+  }
+  if (new URL(request.url).pathname === FILINGS_DATA_PATH) {
+    if (!filingsSession) return new Response('Not found', { status: 404, headers });
+    return new Response(request.method === 'HEAD' ? null : filingsSession, { status: 200, headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8' } });
   }
   const file = mapAppUrl(request.url, { docsRoot: DOCS_ROOT, dataRoot: dataRoot() });
   if (!file) return new Response('Not found', { status: 404, headers });
@@ -313,6 +334,94 @@ async function updateMacroData() {
   }
 }
 
+// ---------------------------------------------------------------- filings panel (docs/adr/0003-filings-without-a-bridge.md)
+async function loadEdgarEmail() {
+  try {
+    const { email } = JSON.parse(await fsp.readFile(edgarEmailPath(), 'utf8'));
+    if (isContactEmail(email)) edgarEmail = email;
+  } catch { /* none saved */ }
+}
+
+async function rememberEdgarEmail(email, remember) {
+  edgarEmail = email;
+  if (remember) {
+    await fsp.mkdir(app.getPath('userData'), { recursive: true });
+    await fsp.writeFile(edgarEmailPath(), JSON.stringify({ email }), { mode: 0o600 });
+  } else {
+    await fsp.rm(edgarEmailPath(), { force: true });
+  }
+}
+
+async function edgarGet(url, reqHeaders) {
+  if (!isEdgarUrl(url)) throw new Error('not on the EDGAR allowlist');
+  // A separate in-memory session: the window's session cancels every non-app:// request.
+  const ses = session.fromPartition('edgar-downloads');
+  ses.setUserAgent(reqHeaders['User-Agent']);
+  const res = await ses.fetch(url, { headers: reqHeaders, bypassCustomProtocolHandlers: true, credentials: 'omit', signal: AbortSignal.timeout(EDGAR_TIMEOUT_MS) });
+  if (!isEdgarUrl(res.url || url)) throw new Error('redirected off the allowlist');
+  const buf = new Uint8Array(await res.arrayBuffer());
+  if (buf.length > EDGAR_MAX_BYTES) throw new Error('response larger than expected');
+  return { ok: res.ok, status: res.status, text: new TextDecoder().decode(buf) };
+}
+
+let entrySessionReady = false;
+async function openFilingsWindow() {
+  if (entryWindow && !entryWindow.isDestroyed()) { entryWindow.focus(); return; }
+  const ses = session.fromPartition('edgar-entry'); // in-memory, separate from the trading pages
+  if (!entrySessionReady) {
+    const dir = path.join(HERE, 'filings-entry');
+    const files = {};
+    for (const f of ['index.html', 'filings-entry.js', 'filings-entry.css']) files[f] = await fsp.readFile(path.join(dir, f), 'utf8');
+    ses.protocol.handle(SCHEME, createEntryHandler({
+      files,
+      nonce: () => entryNonce,
+      savedEmail: () => edgarEmail,
+      lookup: async ({ email, query, remember }) => {
+        await rememberEdgarEmail(email, remember);
+        let payload;
+        try {
+          payload = await lookupFilings({ get: edgarGet, email, query, version: app.getVersion(), cache: edgarCache, limit: edgarLimit });
+        } catch (err) {
+          throw new Error(scrubEmail(err.message, email));
+        }
+        filingsSession = JSON.stringify(payload);
+        mainWindow.loadURL(`${SCHEME}://${HOST}/filings.html`);
+        setTimeout(() => { if (entryWindow && !entryWindow.isDestroyed()) entryWindow.close(); }, 1200);
+        return `Found ${payload.company.filings.length} recent filings for ${payload.company.name}.`;
+      },
+    }));
+    ses.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !isEntryRequest(details.url) }));
+    ses.setPermissionRequestHandler((_wc, _p, callback) => callback(false));
+    ses.setPermissionCheckHandler(() => false);
+    entrySessionReady = true;
+  }
+  entryNonce = randomBytes(24).toString('base64url');
+  entryWindow = new BrowserWindow({
+    parent: mainWindow, modal: true, width: 560, height: 560, resizable: false, minimizable: false, title: 'Look up SEC filings',
+    webPreferences: { partition: 'edgar-entry', sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, devTools: false, spellcheck: false },
+  });
+  entryWindow.removeMenu();
+  entryWindow.webContents.setWindowOpenHandler(({ url }) => { if (isExternalLinkAllowed(url)) shell.openExternal(url); return { action: 'deny' }; });
+  entryWindow.webContents.on('will-navigate', (event, url) => {
+    if (url.startsWith(`${ENTRY_ORIGIN}/`)) return;
+    event.preventDefault();
+    if (isExternalLinkAllowed(url)) shell.openExternal(url);
+  });
+  entryWindow.on('closed', () => { entryWindow = null; entryNonce = null; });
+  entryWindow.loadURL(ENTRY_START_URL);
+}
+
+async function forgetEdgarEmail() {
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: 'warning', buttons: ['Forget', 'Cancel'], defaultId: 1, cancelId: 1,
+    message: 'Forget the contact email used for SEC EDGAR?', detail: 'The filing list in memory is cleared too.',
+  });
+  if (response !== 0) return;
+  edgarEmail = '';
+  filingsSession = null;
+  await fsp.rm(edgarEmailPath(), { force: true });
+}
+
 async function removeFrenchData() {
   const { response } = await dialog.showMessageBox(mainWindow, {
     type: 'warning', buttons: ['Remove', 'Cancel'], defaultId: 1, cancelId: 1,
@@ -337,6 +446,9 @@ function buildMenu() {
         { label: 'Macro board: set FRED API key…', click: () => openKeyWindow() },
         { label: 'Macro board: update data…', click: () => updateMacroData() },
         { label: 'Macro board: remove FRED API key…', click: () => removeFredKey() },
+        { type: 'separator' },
+        { label: 'Filings: look up a company…', click: () => openFilingsWindow() },
+        { label: 'Filings: forget contact email…', click: () => forgetEdgarEmail() },
         { type: 'separator' },
         { label: 'Show data folder', click: async () => { await fsp.mkdir(dataRoot(), { recursive: true }); shell.openPath(dataRoot()); } },
         { label: 'Remove downloaded data…', click: () => removeFrenchData() },
@@ -379,6 +491,7 @@ app.whenReady().then(() => {
   lockDownSession(session.defaultSession);
   protocol.handle(SCHEME, handleAppRequest);
   buildMenu();
+  loadEdgarEmail();
   // v0.4.0 rename: copy data downloaded under the old app name, once (desktop/electron/migrate.mjs).
   const migration = migrateLegacyData({ appDataDir: app.getPath('appData'), userDataDir: app.getPath('userData') });
   createWindow();
