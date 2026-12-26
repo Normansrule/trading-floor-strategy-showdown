@@ -11,6 +11,7 @@
   },
   "license": "MIT",
   "devDependencies": {
+    "@fontsource-variable/playfair-display": "6.0.0",
     "animejs": "5.1.0",
     "echarts": "6.1.0",
     "electron": "45.7.0",

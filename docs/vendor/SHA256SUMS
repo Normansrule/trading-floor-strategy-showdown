@@ -1,3 +1,5 @@
 b66b25aeb4df84e33199dc21694014d336d222cbd9deb0e5a7c14bd6aa0d0fd0  docs/vendor/echarts/echarts.min.js
 fa140498b8cfc8302cbe5e7cb1bdbc1f952bc38b3fa258ede09e73edbf9a74bc  docs/vendor/katex/katex.min.js
 af05c0335cfb22873d8265c57abbacb13bb040a1ce7094b1f908543b7448dfb1  docs/vendor/animejs/anime.esm.min.js
+d1e6e8879234c4b4d0e8311efff65387000120213a8bf11ec6d0f6623c5fe718  docs/vendor/playfair-display/playfair-display-latin-wght-normal.woff2
+03837415280cb5ab584545eb0d13a1ac239ffca3ff0d5e85b448ab7fc169f7d9  docs/vendor/playfair-display/playfair-display-latin-wght-italic.woff2

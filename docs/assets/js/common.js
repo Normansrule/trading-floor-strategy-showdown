@@ -46,7 +46,7 @@ export function onThemeChange(fn) { themeListeners.add(fn); }
 function emitTheme() { for (const fn of themeListeners) fn(currentTheme()); }
 export function initThemeToggle() {
   const btn = $('#theme-toggle');
-  const label = () => { if (btn) btn.textContent = currentTheme() === 'dark' ? 'Light theme' : 'Dark theme'; };
+  const label = () => { if (btn) btn.textContent = currentTheme() === 'dark' ? 'Ivory theme' : 'Dark Luxe theme'; };
   label();
   btn?.addEventListener('click', () => {
     const next = currentTheme() === 'dark' ? 'light' : 'dark';
