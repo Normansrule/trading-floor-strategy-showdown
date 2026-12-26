@@ -785,3 +785,83 @@ def publication_split(dates: list[str], y, published_year: int, sample_end: str 
         reg.update(terms=terms, beta=[float(v) for v in r["beta"]], t=[float(v) for v in r["t"]], lags=int(r["lags"]),
                    relativeChange=(b / a) if a > 0 else None)
     return {"postPublicationStart": pub, "windows": windows, "regression": reg}
+
+
+# ---------------------------------------------------------------------------
+# Desk Brief v1 (docs/BRIEF_SPEC.md §2-3), written from the spec
+# ---------------------------------------------------------------------------
+def _q7(x, p: float):
+    if len(x) == 0:
+        return None
+    return float(np.quantile(np.asarray(x, float), p, method="linear"))
+
+
+def _fifth(x: float, ref) -> int:
+    cuts = [_q7(ref, p) for p in (0.2, 0.4, 0.6, 0.8)]
+    return sum(1 for c in cuts if x > c)
+
+
+def _share_pos(x):
+    return None if len(x) == 0 else float(np.mean(np.asarray(x) > 0))
+
+
+def brief_numbers(dates: list[str], ret, cash, cape=None) -> dict:
+    r = np.asarray(ret, float)
+    c = np.asarray(cash, float)
+    n = len(r)
+    T = n - 1
+    out: dict = {}
+    # Trend
+    I = np.cumprod(1 + r)
+    above = {t: I[t] > I[t - 9:t + 1].mean() for t in range(9, n)}
+    out["trend.gap"] = float(I[T] / I[T - 9:T + 1].mean() - 1)
+    out["trend.above"] = int(above[T])
+    out["trend.nMonths"] = T - 8
+    out["trend.shareAbove"] = float(np.mean([above[t] for t in range(9, n)]))
+    same = [r[t + 1] - c[t + 1] for t in range(9, T) if above[t] == above[T]]
+    oth = [r[t + 1] - c[t + 1] for t in range(9, T) if above[t] != above[T]]
+    out.update({"trend.nSame": len(same), "trend.meanSame": float(np.mean(same)) if same else None, "trend.posSame": _share_pos(same),
+                "trend.nOther": len(oth), "trend.meanOther": float(np.mean(oth)) if oth else None, "trend.posOther": _share_pos(oth)})
+    # Momentum
+    g = (1 + r) / (1 + c)
+    m = lambda t: float(np.prod(g[t - 11:t + 1]) - 1)  # noqa: E731
+    out["mom.r12"] = m(T)
+    pos = out["mom.r12"] > 0
+    out["mom.positive"] = int(pos)
+    same, oth = [], []
+    for t in range(11, T - 11):
+        f = float(np.prod(g[t + 1:t + 13]) - 1)
+        (same if (m(t) > 0) == pos else oth).append(f)
+    out.update({"mom.nSame": len(same), "mom.medSame": _q7(same, 0.5), "mom.posSame": _share_pos(same), "mom.indepSame": len(same) // 12,
+                "mom.nOther": len(oth), "mom.medOther": _q7(oth, 0.5), "mom.posOther": _share_pos(oth)})
+    # Volatility
+    v = {t: float(np.std(r[t - 11:t + 1], ddof=1) * math.sqrt(12)) for t in range(11, n)}
+    V = [v[t] for t in range(11, n)]
+    b = _fifth(v[T], V)
+    pairs = [(v[t], v[t + 12]) for t in range(11, T - 11)]
+    sv = [nx for now, nx in pairs if _fifth(now, V) == b]
+    out.update({"vol.now": v[T], "vol.pct": float(np.mean(np.asarray(V) <= v[T])), "vol.nReadings": len(V), "vol.bucket": b,
+                "vol.nSame": len(sv), "vol.medSame": _q7(sv, 0.5), "vol.p10Same": _q7(sv, 0.1), "vol.p90Same": _q7(sv, 0.9),
+                "vol.medAll": _q7([p[1] for p in pairs], 0.5), "vol.nPairs": len(pairs),
+                "vol.corr": float(np.corrcoef([p[0] for p in pairs], [p[1] for p in pairs])[0, 1]) if len(pairs) > 2 else None})
+    val_as_of = None
+    if cape is not None:
+        valid = [t for t in range(n) if cape[t] is not None and cape[t] > 0]
+        if valid:
+            last = valid[-1]
+            val_as_of = dates[last]
+            C = [cape[t] for t in valid]
+            b = _fifth(cape[last], C)
+            alls, sames = [], []
+            for t in valid:
+                if t + 120 > T:
+                    continue
+                a = float(np.prod(1 + r[t + 1:t + 121]) ** 0.1 - 1)
+                alls.append(a)
+                if _fifth(cape[t], C) == b:
+                    sames.append(a)
+            out.update({"val.cape": float(cape[last]), "val.pct": float(np.mean(np.asarray(C) <= cape[last])), "val.nValid": len(C), "val.bucket": b,
+                        "val.nSame": len(sames), "val.medSame": _q7(sames, 0.5), "val.p10Same": _q7(sames, 0.1), "val.p90Same": _q7(sames, 0.9),
+                        "val.indepSame": len(sames) // 120,
+                        "val.nAll": len(alls), "val.medAll": _q7(alls, 0.5), "val.p10All": _q7(alls, 0.1), "val.p90All": _q7(alls, 0.9)})
+    return {"asOf": dates[T], "valuationAsOf": val_as_of, "numbers": out}

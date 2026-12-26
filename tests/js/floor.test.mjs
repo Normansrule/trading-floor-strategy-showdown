@@ -210,3 +210,11 @@ test('the floor page carries the disclaimer, the simulated-data label and the sh
   assert.doesNotMatch(html, /\sstyle="/, 'no inline styles');
   assert.doesNotMatch(html, /bloomberg/i, 'no vendor names');
 });
+
+test('the brief command opens the Desk Brief and is not read as a symbol', async () => {
+  const { parse, complete, HELP } = await import('../../docs/engine/floor/commands.js');
+  assert.deepEqual(parse('brief'), { cmd: 'brief' });
+  assert.deepEqual(parse('BRIEF'), { cmd: 'brief' });
+  assert.ok(HELP.some(([c]) => c === 'brief'));
+  assert.equal(complete('bri', []).input, 'brief ');
+});

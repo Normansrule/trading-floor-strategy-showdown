@@ -501,6 +501,7 @@ function run(text) {
     case 'pause': setRunning(false); return say('Simulated clock paused.');
     case 'play': setRunning(true); return say('Simulated clock running.');
     case 'restore': maximise(null); return say('Grid restored.');
+    case 'brief': say('Opening the Desk Brief…'); window.location.assign('brief.html'); return;
     case 'max': maximise(c.panel); return say(`${c.panel} enlarged. Type restore to go back.`);
     case 'interval': setBarInterval(c.minutes); return say(`${c.minutes}-minute bars.`);
     case 'speed': S.speed = c.speed; setText($('#speed'), `${c.speed}×`); return say(`${c.speed} simulated second${c.speed > 1 ? 's' : ''} per second.`);

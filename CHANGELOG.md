@@ -4,6 +4,11 @@ Release notes for every version. Versions up to v0.3.0 were published as "Strate
 (github.com/Normansrule/strategy-showdown).
 
 ## Unreleased (v0.4.0)
+- New **Desk Brief** page (`brief.html`; `brief` command on the trading floor): four rule-written paragraphs on
+  valuation (CAPE), trend (10-month moving average), momentum (12-month return over cash) and volatility, each placing
+  the latest month against the series' own history. The same text for every reader; every number links to how it is
+  computed, every sentence names its source, no advice words, and every section ends with "History is a base rate,
+  not a forecast." Numbers match an independent Python reference to 1e-9 (`docs/BRIEF_SPEC.md`).
 - Renamed to **Trading Floor Strategy Showdown** (repository `Normansrule/trading-floor-strategy-showdown`; website
   `normansrule.github.io/trading-floor-strategy-showdown/`). Old repository and clone URLs redirect; GitHub Pages does
   not redirect, so `normansrule.github.io/strategy-showdown/` stops working.

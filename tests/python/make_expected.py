@@ -250,11 +250,66 @@ def decay_expected(ds: dict) -> dict:
     return {"note": "Expected values from the independent Python reference (tests/python/reference.py).", "cases": out}
 
 
+def brief_dataset() -> dict:
+    """SYNTHETIC monthly series for the Desk Brief (docs/BRIEF_SPEC.md): GARCH(1,1)-like returns (so volatility
+    clusters), a cash rate, and a CAPE-like series that drifts with prices. Not market data."""
+    rng = np.random.default_rng(20261226)
+    dates = [f"{y:04d}-{m:02d}" for y in range(1900, 2024) for m in range(1, 13)]
+    T = len(dates)
+    h, ret = 0.0016, []
+    for _ in range(T):
+        e = math.sqrt(h) * rng.standard_normal()
+        ret.append(0.006 + e)
+        h = 0.0001 + 0.12 * e * e + 0.82 * h
+    ret = np.clip(np.asarray(ret), -0.6, 0.6)
+    cash = 0.003 + 0.001 * np.sin(np.arange(T) / 40.0)
+    logc, cape = math.log(16.0), []
+    for t in range(T):
+        logc += 0.9 * (ret[t] - 0.006) - 0.004 * (logc - math.log(16.0)) + 0.01 * rng.standard_normal()
+        cape.append(round(math.exp(logc), 6))
+    cape = [None] * 120 + cape[120:-4] + [None] * 4   # no CAPE in the first ten years; latest months not yet published
+    # A second series whose last year falls, so trend and momentum sit in the other state.
+    down = ret.copy()
+    down[-12:] = -0.03 + 0.01 * rng.standard_normal(12)
+    up = ret.copy()
+    up[-12:] = 0.02 + 0.01 * rng.standard_normal(12)
+    short_cape = [None] * (T - 124) + cape[T - 124:]
+    cases = [
+        {"name": "with-cape", "ret": "up", "cash": "cash", "cape": "cape"},
+        {"name": "falling-no-cape", "ret": "down", "cash": "zero", "cape": None},
+        {"name": "short-cape", "ret": "down", "cash": "cash", "cape": "shortCape"},
+    ]
+    return {"note": "SYNTHETIC - seeded random numbers, not market data.", "dates": dates,
+            "series": {"ret": np.round(ret, 12).tolist(), "down": np.round(down, 12).tolist(), "up": np.round(up, 12).tolist(),
+                       "cash": np.round(cash, 12).tolist(), "zero": [0.0] * T, "cape": cape, "shortCape": short_cape},
+            "cases": cases}
+
+
+def brief_expected(ds: dict) -> dict:
+    out = {}
+    for c in ds["cases"]:
+        s = ds["series"]
+        out[c["name"]] = R.brief_numbers(ds["dates"], s[c["ret"]], s[c["cash"]], s[c["cape"]] if c["cape"] else None)
+    return {"note": "Expected values from the independent Python reference (tests/python/reference.py, brief_numbers).", "cases": out}
+
+
+def write_brief():
+    bds = brief_dataset()
+    (FIXTURES / "brief-dataset.json").write_text(json.dumps(bds, allow_nan=False) + "\n")
+    p = FIXTURES / "expected-brief.json"
+    p.write_text(json.dumps(brief_expected(bds), allow_nan=False) + "\n")
+    print("wrote", p)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset")
     ap.add_argument("--config")
+    ap.add_argument("--brief", action="store_true", help="only regenerate the Desk Brief fixtures")
     a = ap.parse_args()
+    if a.brief:
+        write_brief()
+        return
     if a.dataset:
         ds = json.loads(Path(a.dataset).read_text())
         json.dump(run_config(ds, CONFIGS[a.config]), sys.stdout, allow_nan=False)
@@ -290,6 +345,7 @@ def main():
     p = FIXTURES / "expected-decay.json"
     p.write_text(json.dumps(decay_expected(kds), allow_nan=False) + "\n")
     print("wrote", p)
+    write_brief()
     p = FIXTURES / "mathx-expected.json"
     p.write_text(json.dumps(mathx_expected(), allow_nan=False, indent=1) + "\n")
     print("wrote", p)

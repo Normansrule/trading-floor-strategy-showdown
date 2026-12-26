@@ -811,3 +811,23 @@ table.oss .lic { font-size: .8125rem; }
   .page-intro > *, .panel, .fig, .card, .term, .term-chart, .floor-about, .fp, .mx-word { opacity: 1 !important; transform: none !important; }
   .mx-rule { display: none; }
 }
+
+/* ---------- Desk Brief (docs/brief.html) ---------- */
+.brief { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-m); padding: 28px clamp(18px, 4vw, 48px) 32px; margin: 14px 0; }
+.brief__head { border-bottom: 1px solid var(--rule-strong); padding-bottom: 14px; margin-bottom: 8px; }
+.brief__kicker { margin: 0; font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+.brief__title { margin: 4px 0 6px; font-family: var(--font-read); font-weight: 600; font-size: clamp(1.35rem, 2.4vw, 1.75rem); line-height: 1.25; }
+.brief__meta { margin: 0; font-size: .8125rem; color: var(--ink-2); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.brief__chip { margin-left: 4px; }
+.brief__sec { padding: 18px 0 4px; border-bottom: 1px solid var(--rule); max-width: 72ch; }
+.brief__sec:last-child { border-bottom: 0; }
+.brief__sec--off .brief__text { color: var(--ink-3); }
+.brief__sec-title { margin: 0 0 6px; font-size: .8125rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.brief__text { margin: 0; font-family: var(--font-read); font-size: 1.0625rem; line-height: 1.7; }
+.brief__num { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; text-decoration: underline dotted var(--accent); text-underline-offset: 3px; }
+.brief__num:hover, .brief__num:focus-visible { color: var(--accent); }
+.brief__refs { font-family: var(--font-ui); font-size: .75rem; color: var(--ink-3); white-space: nowrap; }
+.brief__cite { color: inherit; }
+.brief__close { margin: 10px 0 12px; font-family: var(--font-read); font-style: italic; color: var(--ink-2); font-size: .9375rem; }
+#brief-numbers tr:target td { background: var(--accent-wash); }
+@media print { .brief { border: 0; padding: 0; } }

@@ -254,3 +254,14 @@ def test_publication_split_windows_partition_the_sample():
     assert out["postPublicationStart"] == "1990-01"
     assert T["in-sample"] + T["post-sample-pre-publication"] + T["post-publication"] == T["full"] == 240
     assert abs(out["regression"]["relativeChange"] - (-0.75)) < 0.01
+
+
+def test_brief_numbers_constant_returns():
+    """Desk Brief (docs/BRIEF_SPEC.md): 1% a month, zero cash, hand-checkable values."""
+    n = 300
+    dates = [f"{2000 + i // 12}-{i % 12 + 1:02d}" for i in range(n)]
+    out = R.brief_numbers(dates, [0.01] * n, [0.0] * n)["numbers"]
+    assert abs(out["mom.r12"] - (1.01 ** 12 - 1)) < 1e-12
+    assert out["trend.above"] == 1 and out["trend.nOther"] == 0 and out["trend.meanOther"] is None
+    assert out["trend.nMonths"] == n - 9
+    assert abs(out["vol.now"]) < 1e-15
