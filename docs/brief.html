@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://raw.githubusercontent.com/datasets/s-and-p-500/07b81e6af68239acd65b901a11844d6d95db6ead/data/data.csv; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Desk Brief · Trading Floor Strategy Showdown</title>
+  <meta name="description" content="An impersonal, rule-written brief on valuation, trend, momentum and volatility: where one market series stands against its own history. Every sentence links to its number and citation. Not investment advice.">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script src="assets/js/theme-init.js"></script>
+  <script type="module" src="assets/js/brief-page.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="index.html"><img src="assets/img/favicon.svg" alt="" width="26" height="26">Trading Floor Strategy Showdown</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html">Showdown</a></li>
+          <li><a href="strategies.html">Strategies</a></li>
+          <li><a href="markets.html">How markets move</a></li>
+          <li><a href="timing.html">Market timing</a></li>
+          <li><a href="overfitting.html">Overfitting</a></li>
+          <li><a href="market-making.html">Market making</a></li>
+          <li><a href="atlas.html">Algorithm atlas</a></li>
+          <li><a href="floor.html">Trading floor</a></li>
+          <li><a href="brief.html" aria-current="page">Desk Brief</a></li>
+          <li><a href="terminal.html">Terminal</a></li>
+          <li><a href="metrics.html">Metrics</a></li>
+          <li><a href="open-source.html">Open source</a></li>
+          <li><a href="sources.html">Sources</a></li>
+          <li><a href="disclaimer.html">Disclaimer</a></li>
+        </ul>
+      </nav>
+      <button type="button" class="theme-toggle" id="theme-toggle">Dark theme</button>
+    </div>
+  </header>
+  <div class="notice" role="note">
+    <div class="notice__inner">Educational tool · the same text for every reader · not investment advice · no trading. <a href="disclaimer.html">Read the disclaimer</a></div>
+  </div>
+
+  <main id="main">
+    <div class="wrap">
+      <div class="page-intro">
+        <h1>Desk Brief</h1>
+        <p>Four short paragraphs on where one market series stands against its own history: valuation, trend, momentum and volatility. A program writes every sentence from fixed rules, so the brief is the same for every reader of the same data. Each number links to how it was computed, and each sentence names its source.</p>
+      </div>
+      <div class="callout callout--caution" role="note"><p><b>A description of the record, not advice.</b> The brief does not know who you are, what you hold or what you want, and it never says what to do or what will happen. It is not legal or investment advice.</p></div>
+
+      <section class="panel" aria-labelledby="br-data-h">
+        <div class="panel__head"><h2 id="br-data-h">Data</h2><span class="chip chip--hyp">Past data only</span></div>
+        <div id="market-picker"></div>
+        <p class="results-status" id="br-status" data-state="idle" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="br-status-text">Ready</span></p>
+      </section>
+      <div id="br-error" class="error-box" role="alert"></div>
+
+      <article class="brief" id="brief" aria-labelledby="brief-h">
+        <header class="brief__head">
+          <p class="brief__kicker">Desk Brief</p>
+          <h2 class="brief__title" id="brief-h">Loading…</h2>
+          <p class="brief__meta" id="brief-meta"></p>
+        </header>
+        <div id="brief-body"></div>
+      </article>
+
+      <section class="panel" aria-labelledby="br-num-h">
+        <div class="panel__head"><h2 id="br-num-h">Every number in the brief</h2><span class="chip chip--level-adaptation">Computed here</span></div>
+        <p class="small">Each number in the text links to its row. The JavaScript that computes them is checked against an independent Python implementation to 1e-9 on synthetic test data (<a href="https://github.com/Normansrule/trading-floor-strategy-showdown/blob/main/docs/BRIEF_SPEC.md">BRIEF_SPEC</a>).</p>
+        <div class="table-scroll" id="brief-numbers"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="br-notes-h">
+        <h2 id="br-notes-h">What this does and does not show</h2>
+        <ul class="prose">
+          <li>Comparisons to “months in the same fifth” use fifths cut from the whole sample, later months included. That describes the record; nobody could have used those cut-offs in real time.</li>
+          <li>Forward windows overlap, so a thousand months can hold only a handful of independent ten-year periods. The brief prints that count next to each range.</li>
+          <li>Our own choices (labelled adaptation): a 12-month volatility window, a ten-year valuation horizon, quintiles as the grouping, nominal returns for valuation and returns over cash for trend and momentum.</li>
+          <li>No model output, TimesFM included, appears here. Forecast models are tested in the backtest lab, never quoted as a price prediction.</li>
+        </ul>
+        <h3 class="small">Sources</h3>
+        <div class="small refs" id="brief-refs"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>Trading Floor Strategy Showdown: open-source and educational. Hypothetical results; not investment advice; no trading.</span>
+      <a href="sources.html">Sources</a>
+      <a href="disclaimer.html">Disclaimer and data attribution</a>
+    </div>
+  </footer>
+</body>
+</html>

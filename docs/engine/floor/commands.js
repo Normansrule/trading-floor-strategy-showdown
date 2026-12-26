@@ -16,6 +16,7 @@ export const HELP = [
   ['pause | play', 'Stop or restart the simulated clock.'],
   ['max <panel> | restore', `Enlarge one panel (${PANELS.join(', ')}), or go back to the grid.`],
   ['reset [<seed>]', 'Start a new simulated session (clears paper orders and positions).'],
+  ['brief', 'Open the Desk Brief: valuation, trend, momentum and volatility of a real index against its own history.'],
   ['clear', 'Clear the message log.'],
   ['help', 'This list. Keys: / focuses the command line, Esc leaves it, ↑/↓ recall history, Tab completes.'],
 ];
@@ -39,6 +40,7 @@ export function parse(input) {
     case 'pause': case 'stop': return { cmd: 'pause' };
     case 'play': case 'resume': case 'go': return { cmd: 'play' };
     case 'restore': return { cmd: 'restore' };
+    case 'brief': return { cmd: 'brief' };
     case 'buy': case 'sell': return parseOrder(w === 'buy' ? 'B' : 'S', rest);
     case 'cancel': case 'cxl': {
       if (rest[0]?.toLowerCase() === 'all') return { cmd: 'cancel', id: 'all' };
@@ -96,7 +98,7 @@ export function complete(input, symbols) {
   const last = (words[words.length - 1] || '').toLowerCase();
   const first = words[0].toLowerCase();
   let pool;
-  if (words.length === 1) pool = ['help', 'buy', 'sell', 'cancel', 'flatten', 'interval', 'speed', 'pause', 'play', 'max', 'restore', 'reset', 'clear', ...symbols.map(s => s.toLowerCase())];
+  if (words.length === 1) pool = ['help', 'buy', 'sell', 'cancel', 'flatten', 'interval', 'speed', 'pause', 'play', 'max', 'restore', 'reset', 'clear', 'brief', ...symbols.map(s => s.toLowerCase())];
   else if (first === 'max') pool = PANELS;
   else if (first === 'interval') pool = Object.keys(INTERVALS);
   else pool = symbols.map(s => s.toLowerCase());
