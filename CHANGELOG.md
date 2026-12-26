@@ -4,6 +4,11 @@ Release notes for every version. Versions up to v0.3.0 were published as "Strate
 (github.com/Normansrule/strategy-showdown).
 
 ## Unreleased (v0.4.0)
+- **Dark Luxe** look for the website, the terminal and the trading floor: obsidian, ivory and antique gold, with
+  Playfair Display (SIL Open Font License, vendored and hash-checked, Latin subset) for headings. Dark Luxe is now the
+  default; the light theme is "Ivory". Gold marks focus and selection only: gains and losses stay green and red, and
+  chart series keep their validated colours. Flair is static (grain, spotlight, gold hairlines, gold-leaf titles) or
+  moves transform and opacity once or on hover, never under reduced motion. Every token pair is tested for WCAG AA.
 - Renamed to **Trading Floor Strategy Showdown** (repository `Normansrule/trading-floor-strategy-showdown`; website
   `normansrule.github.io/trading-floor-strategy-showdown/`). Old repository and clone URLs redirect; GitHub Pages does
   not redirect, so `normansrule.github.io/strategy-showdown/` stops working.

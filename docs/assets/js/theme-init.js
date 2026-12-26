@@ -1,9 +1,12 @@
-// Applies a saved theme choice before first paint (classic script, loaded from 'self' so the CSP allows it).
+// Applies the theme before first paint (classic script, loaded from 'self' so the CSP allows it).
+// Dark Luxe is the default; a saved choice of the light "Ivory" theme wins.
 (function () {
+  var t = 'dark';
   try {
-    var t = localStorage.getItem('ss-theme');
-    if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
-  } catch (e) { /* storage blocked: follow the system setting */ }
+    var saved = localStorage.getItem('ss-theme');
+    if (saved === 'light' || saved === 'dark') t = saved;
+  } catch (e) { /* storage blocked: use the default */ }
+  document.documentElement.setAttribute('data-theme', t);
 })();
 // Motion: hide intro blocks until motion.js animates them in. Never for reduced motion, and never for more than 1.5 s.
 (function () {
